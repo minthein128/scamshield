@@ -667,7 +667,6 @@ export const HOTLINES: Hotline[] = [
     "name": "Central Body for Suppression of Trafficking in Persons (Nay Pyi Taw)",
     "number": "067-412555",
     "dial": "+9567412555",
-    "domesticOnly": true,
     "notes": "24 hour help line. From abroad dial +95 67 412555. The number may have changed.",
     "i18n": {
       "my": {
@@ -686,7 +685,6 @@ export const HOTLINES: Hotline[] = [
     "name": "Anti-Trafficking Task Force (Yangon)",
     "number": "09-49555888",
     "dial": "+95949555888",
-    "domesticOnly": true,
     "notes": "24 hour help line. From abroad dial +95 9 49555888. The number may have changed.",
     "i18n": {
       "my": {
