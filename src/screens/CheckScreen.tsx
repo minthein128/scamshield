@@ -204,7 +204,7 @@ export const CheckScreen: React.FC<TabScreenProps<'Check'>> = ({ navigation, rou
           <View style={{ flex: 1 }}>
             <BrandLockup hideMark={layout.isExpanded} />
           </View>
-          <LeaveQuicklyButton />
+          {isJob ? <LeaveQuicklyButton /> : null}
         </View>
       }
     >
@@ -285,7 +285,7 @@ export const CheckScreen: React.FC<TabScreenProps<'Check'>> = ({ navigation, rou
           testID="check-language"
           label={t('optional.language')}
           value={language}
-          options={UI_LANGUAGES.map(l => ({ value: l.code, label: l.label }))}
+          options={UI_LANGUAGES.map(l => ({ value: l.code, label: l.nativeLabel, a11yLabel: l.label }))}
           onChange={setLanguage}
         />
       </FoldRow>
