@@ -8,7 +8,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => undefined, dispatch: jest.fn() }),
 }));
 
-it('Get help shows Quick exit', () => {
+it('Get help has no Quick exit', () => {
   render(<GetHelpScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() } as never} route={{ key: 'k', name: 'GetHelp' } as never} />);
-  expect(screen.getByTestId('leave-quickly')).toBeTruthy();
+  expect(screen.queryByTestId('leave-quickly')).toBeNull();
 });
