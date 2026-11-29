@@ -23,7 +23,7 @@ export const BackButton: React.FC<{ onPress: () => void }> = ({ onPress }) => {
 export const ScreenHeader: React.FC<{ title: string; onBack?: () => void }> = ({ title, onBack }) => (
   <View style={styles.header}>
     {onBack ? <BackButton onPress={onBack} /> : null}
-    <Text wrap="word" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.headerTitle}>{title}</Text>
+    <Text wrap="word" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.headerTitle}>{title}</Text>
   </View>
 );
 
