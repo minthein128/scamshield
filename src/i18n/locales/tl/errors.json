@@ -25,7 +25,7 @@
     },
     "server_unreachable": {
       "title": "Hindi maabot ang $t(common:appName)",
-      "message": "Gumagana ang internet mo, pero hindi sumasagot ang aming check service ngayon. Subukan ulit pagkatapos ng ilang sandali."
+      "message": "Hindi namin maabot ang $t(common:appName). Suriin ang koneksyon mo at subukan ulit."
     },
     "timeout": {
       "title": "Masyadong matagal ang pagsusuri",

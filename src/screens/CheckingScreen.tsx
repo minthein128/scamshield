@@ -153,11 +153,11 @@ export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigati
         )}
       </View>
       <View style={styles.footer}>
-        {error ? <Button testID="checking-retry" label={t('retry')} style={styles.cta} onPress={run} /> : null}
+        {error ? <Button testID="checking-retry" label={t('retry')} variant="secondary" style={styles.cta} onPress={run} /> : null}
         {result ? (
           <Button testID="checking-see-why" label={t('seeWhy')} variant="secondary" style={styles.cta} onPress={() => openReport(result)} />
         ) : (
-          <Button label={error ? t('goBack') : t('cancel')} variant="secondary" style={styles.cta} onPress={() => navigation.goBack()} />
+          <Button label={error ? t('goBack') : t('cancel')} variant={error ? 'dark' : 'secondary'} style={[styles.cta, error ? styles.ghost : null]} onPress={() => navigation.goBack()} />
         )}
       </View>
     </SafeAreaView>
@@ -177,6 +177,7 @@ const styles = StyleSheet.create({
   still: { color: colors.textLight, fontSize: 13, lineHeight: 20, fontFamily: fonts.regular, textAlign: 'center', maxWidth: 320, marginTop: 8 },
   footer: { paddingHorizontal: 24, paddingBottom: 24, gap: 10 },
   cta: { width: '100%', maxWidth: 420, alignSelf: 'center' },
+  ghost: { borderWidth: 1, borderColor: colors.borderDark },
   errorBox: { gap: 8, alignItems: 'center' },
   errorTitle: { color: colors.white, fontSize: 22, lineHeight: 30, fontFamily: fonts.extraBold, textAlign: 'center' },
   errorText: { color: colors.textLighter, fontSize: 15, lineHeight: 22, fontFamily: fonts.regular, textAlign: 'center' },

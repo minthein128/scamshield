@@ -58,7 +58,8 @@ export async function speak(text: string, code: LanguageCode, onEnd?: () => void
       await playWavBase64(audioBase64, onEnd);
       return;
     } catch {
-      // fall through to the English voice
+      onEnd?.();
+      return;
     }
   }
   speakLocally(text, languageOption('en').speechLocale, onEnd);

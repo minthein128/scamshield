@@ -62,7 +62,7 @@ export const GetHelpScreen: React.FC<RootScreenProps<'GetHelp'>> = ({ navigation
         : [];
 
   return (
-    <Screen wide header={<HeaderWithLeave title={t('title')} onBack={() => navigation.goBack()} leave={false} />}>
+    <Screen wide header={<HeaderWithLeave title={t('title')} onBack={() => navigation.goBack()} />}>
       <Text style={styles.body}>{t('intro')}</Text>
 
       <Button testID="help-report-scam" label={t('reportScam')} variant="secondary" icon="flag" onPress={() => navigation.navigate('ReportScam')} />

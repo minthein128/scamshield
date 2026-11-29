@@ -22,7 +22,7 @@
     },
     "server_unreachable": {
       "title": "$t(common:appName) cannot be reached",
-      "message": "Your internet works, but our check service does not answer right now. Try again in a moment."
+      "message": "We could not reach $t(common:appName). Check your connection and try again."
     },
     "timeout": {
       "title": "The check took too long",
