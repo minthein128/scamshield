@@ -151,24 +151,43 @@ export const SettingsScreen: React.FC<RootScreenProps<'Settings'>> = ({ navigati
       <View style={{ gap: 8 }}>
         <SectionTitle>{t('privacy.title')}</SectionTitle>
         <Card style={{ gap: 8 }}>
-          <View style={styles.switchRow}>
+          <TouchableOpacity
+            accessibilityRole="switch"
+            accessibilityLabel={t('privacy.share')}
+            accessibilityState={{ checked: profile.shareSignals }}
+            activeOpacity={0.7}
+            onPress={() => updateProfile({ shareSignals: !profile.shareSignals, sharingAsked: true })}
+            style={styles.switchRow}
+          >
             <Text style={[styles.strong, { flex: 1 }]}>{t('privacy.share')}</Text>
             <Switch
               testID="settings-share-signals"
-              accessibilityLabel={t('privacy.share')}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
               value={profile.shareSignals}
               onValueChange={v => updateProfile({ shareSignals: v, sharingAsked: true })}
               trackColor={{ false: colors.borderLight, true: colors.accent }}
               thumbColor={colors.white}
               {...({ activeThumbColor: colors.white } as object)}
             />
-          </View>
+          </TouchableOpacity>
           <Text style={styles.body}>{t('privacy.shareBody')}</Text>
-          <View style={styles.switchRow}>
+          <TouchableOpacity
+            accessibilityRole="switch"
+            accessibilityLabel={t('privacy.history')}
+            accessibilityState={{ checked: profile.keepHistory, disabled: busy }}
+            activeOpacity={0.7}
+            disabled={busy}
+            onPress={() => onKeepHistory(!profile.keepHistory)}
+            style={styles.switchRow}
+          >
             <Text style={[styles.strong, { flex: 1 }]}>{t('privacy.history')}</Text>
             <Switch
               testID="settings-keep-history"
-              accessibilityLabel={t('privacy.history')}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
               value={profile.keepHistory}
               onValueChange={onKeepHistory}
               disabled={busy}
@@ -176,7 +195,7 @@ export const SettingsScreen: React.FC<RootScreenProps<'Settings'>> = ({ navigati
               thumbColor={colors.white}
               {...({ activeThumbColor: colors.white } as object)}
             />
-          </View>
+          </TouchableOpacity>
           <Text style={styles.body}>{t('privacy.historyBody')}</Text>
           {PRIVACY_POINTS.map(p => (
             <Text key={p} style={styles.body}>{t(p)}</Text>
@@ -198,7 +217,7 @@ const styles = StyleSheet.create({
   strong: { color: colors.textPrimary, fontSize: 15, lineHeight: 21, fontFamily: fonts.bold },
   body: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   version: { color: colors.textMuted, fontSize: 12, textAlign: 'center', fontFamily: fonts.regular },
 });
