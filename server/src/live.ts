@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { type LiveConnectConfig, Modality, Type } from '@google/genai';
+import { ActivityHandling, EndSensitivity, type LiveConnectConfig, Modality, StartSensitivity, Type } from '@google/genai';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { clientIp, type Limits } from './app.js';
@@ -161,9 +161,10 @@ const RECHECK_DECLARATION = {
     'Capture and check the screen again when the listener asks about something new on their screen. The new report arrives later as a NEW CURRENT REPORT message.',
 };
 
-/** No fixed output language: the model answers in the listener's language from the allowed set. */
+/** One session language. Native audio models reject speechConfig.languageCode, so the prompt pins output. */
 export function liveConfig(
-  cfg: Pick<Config, 'liveVoice'>,
+  cfg: Pick<Config, 'liveVoice'> &
+    Partial<Pick<Config, 'liveStartSensitivity' | 'liveEndSensitivity' | 'livePrefixPaddingMs' | 'liveSilenceMs'>>,
   systemInstruction: string,
   allowed: readonly Lang[],
   mode: LiveMode = 'self',
@@ -172,6 +173,17 @@ export function liveConfig(
     responseModalities: [Modality.AUDIO],
     systemInstruction,
     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.liveVoice } } },
+    realtimeInputConfig: {
+      activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
+      automaticActivityDetection: {
+        startOfSpeechSensitivity:
+          cfg.liveStartSensitivity === 'high' ? StartSensitivity.START_SENSITIVITY_HIGH : StartSensitivity.START_SENSITIVITY_LOW,
+        endOfSpeechSensitivity:
+          cfg.liveEndSensitivity === 'high' ? EndSensitivity.END_SENSITIVITY_HIGH : EndSensitivity.END_SENSITIVITY_LOW,
+        prefixPaddingMs: cfg.livePrefixPaddingMs ?? 400,
+        silenceDurationMs: cfg.liveSilenceMs ?? 700,
+      },
+    },
     outputAudioTranscription: {},
     inputAudioTranscription: { languageCodes: allowed.map(speechLocale) },
     tools: [
@@ -378,13 +390,12 @@ export function attachLive(server: Server, deps: LiveDeps) {
         mode: start.mode,
         home: start.home,
         destination: start.destination,
-        allowed: cfg.liveLanguages,
       });
       try {
         const opened = await deps.connect(
           {
             model: cfg.liveModel,
-            config: liveConfig(cfg, system, cfg.liveLanguages, start.mode),
+            config: liveConfig(cfg, system, [start.language], start.mode),
             callbacks: {
               onmessage: onServer,
               onerror: () => fail('upstream', 'Voice service error'),

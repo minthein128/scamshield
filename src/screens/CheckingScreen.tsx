@@ -7,7 +7,7 @@ import DollLoader from '../components/DollLoader';
 import { CrossfadeText } from '../components/CrossfadeText';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import type { CheckResponse, CheckUpdate, Verdict } from '../api/types';
-import { advance, FINISHED, stageKey, START, UNSTAGED, type CheckProgress } from '../lib/checkProgress';
+import { advance, captionKey, FINISHED, isStillWorking, START, UNSTAGED, type CheckProgress } from '../lib/checkProgress';
 import { forHistory, resultWord } from '../lib/attention';
 import { diag, errorCode } from '../lib/diagLog';
 import { Button, LinkButton } from '../components/ui';
@@ -21,8 +21,8 @@ import theme from '../theme/theme';
 
 const { colors, fonts } = theme;
 
-const HOLD_SAFE_MS = 1500;
-const HOLD_RISK_MS = 3600;
+const HOLD_SAFE_MS = 3000;
+const HOLD_RISK_MS = 6000;
 
 export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigation, route }) => {
   const { t } = useTranslation(['checking', 'common', 'errors']);
@@ -38,6 +38,15 @@ export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigati
   const holdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedRef = useRef(false);
   const [result, setResult] = useState<CheckResponse | null>(null);
+  const startRef = useRef(Date.now());
+  const phaseStartRef = useRef(Date.now());
+  const phaseRef = useRef<string>('read');
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const openReport = useCallback(
     (checked: CheckResponse) => {
@@ -51,6 +60,8 @@ export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigati
 
   const run = useCallback(async () => {
     setError(null);
+    startRef.current = Date.now();
+    phaseStartRef.current = Date.now();
     setProgress(UNSTAGED);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -102,7 +113,13 @@ export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigati
 
   const word = result ? resultWord(result) : t('title');
   const reassure = verdict === 'careful' || verdict === 'danger' ? t(`reassure.${verdict}`) : null;
-  const stage = job ? (job.phase === 'extract' ? 'read' : 'links') : stageKey(progress);
+  const phase = job ? (job.phase === 'extract' ? 'read' : 'sources') : progress.phase;
+  if (phaseRef.current !== phase) {
+    phaseRef.current = phase;
+    phaseStartRef.current = Date.now();
+  }
+  const stage = captionKey(phase, now - phaseStartRef.current);
+  const still = !verdict && !error && isStillWorking(now - startRef.current);
 
   return (
     <SafeAreaView style={styles.root}>
@@ -128,16 +145,19 @@ export const CheckingScreen: React.FC<RootScreenProps<'Checking'>> = ({ navigati
                 style={verdict ? styles.reassure : styles.stage}
                 text={verdict ? (reassure ?? '') : t(`steps.${stage}`)}
               />
+              {still ? (
+                <CrossfadeText testID="checking-still" accessibilityLiveRegion="polite" style={styles.still} text={t('stillWorking')} />
+              ) : null}
             </View>
           </View>
         )}
       </View>
       <View style={styles.footer}>
-        {error ? <Button testID="checking-retry" label={t('retry')} onPress={run} /> : null}
+        {error ? <Button testID="checking-retry" label={t('retry')} variant="secondary" style={styles.cta} onPress={run} /> : null}
         {result ? (
-          <Button testID="checking-see-why" label={t('seeWhy')} variant="secondary" onPress={() => openReport(result)} />
+          <Button testID="checking-see-why" label={t('seeWhy')} variant="secondary" style={styles.cta} onPress={() => openReport(result)} />
         ) : (
-          <Button label={error ? t('goBack') : t('cancel')} variant="secondary" onPress={() => navigation.goBack()} />
+          <Button label={error ? t('goBack') : t('cancel')} variant={error ? 'dark' : 'secondary'} style={[styles.cta, error ? styles.ghost : null]} onPress={() => navigation.goBack()} />
         )}
       </View>
     </SafeAreaView>
@@ -154,7 +174,10 @@ const styles = StyleSheet.create({
   head: { minHeight: 46, justifyContent: 'center' },
   under: { minHeight: 80, alignItems: 'center' },
   stage: { color: colors.textLight, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, textAlign: 'center', minHeight: 20 },
+  still: { color: colors.textLight, fontSize: 13, lineHeight: 20, fontFamily: fonts.regular, textAlign: 'center', maxWidth: 320, marginTop: 8 },
   footer: { paddingHorizontal: 24, paddingBottom: 24, gap: 10 },
+  cta: { width: '100%', maxWidth: 420, alignSelf: 'center' },
+  ghost: { borderWidth: 1, borderColor: colors.borderDark },
   errorBox: { gap: 8, alignItems: 'center' },
   errorTitle: { color: colors.white, fontSize: 22, lineHeight: 30, fontFamily: fonts.extraBold, textAlign: 'center' },
   errorText: { color: colors.textLighter, fontSize: 15, lineHeight: 22, fontFamily: fonts.regular, textAlign: 'center' },

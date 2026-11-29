@@ -17,7 +17,8 @@
   "cancel": "Batal",
   "seeWhy": "Lihat alasannya",
   "reassure": {
-    "careful": "Anda memeriksa sebelum bertindak. Itu langkah yang tepat.",
-    "danger": "Anda memeriksa sebelum bertindak. Itu langkah yang tepat."
-  }
+    "careful": "Jangan bayar atau kirim apa pun dulu.",
+    "danger": "Jangan bayar atau kirim apa pun dulu."
+  },
+  "stillWorking": "Masih berjalan. Beberapa pemeriksaan memang butuh waktu lebih lama."
 }

@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { GoogleGenAI, Schema } from '@google/genai';
 import { Type } from '@google/genai';
 import { createTtlLru } from '../cache.js';
-import { type Config, thinkingOf } from '../config.js';
+import { type Config, SAMPLING, thinkingOf } from '../config.js';
 import { log } from '../log.js';
 import { ApiError } from '../types.js';
 import { quoteInSource } from './parse.js';
@@ -26,6 +26,22 @@ import {
 import { FACT_SCHEMAS } from './validate.js';
 
 const TEN_MINUTES_MS = 600_000;
+const FILLER_WORDS =
+  /^(we|i|you|they|he|she|it|us|me|them|our|ours|my|your|their|someone|somebody|myself|ourselves|n\/?a|none|null|unknown)$/i;
+
+/** A bare pronoun or placeholder where the schema wants a named party, place or phrase. */
+export function isFillerText(value: unknown): boolean {
+  return typeof value === 'string' && FILLER_WORDS.test(value.trim().replace(/[.!,;:]+$/, ''));
+}
+const FREE_TEXT_KEYS: readonly FactKey[] = [
+  'employer',
+  'jobTitle',
+  'workplace',
+  'destinationCountry',
+  'travelArrangedBy',
+  'route',
+  'urgency',
+];
 const UNVERIFIED_CONFIDENCE = 0.3;
 
 export const JOB_SYSTEM_PROMPT = `You are the fact extraction stage of Kakwe Job Shield. Migrant workers in Southeast Asia share a job ad and the chat they had with a recruiter. You copy facts out of each source into the JSON schema. You do not judge the offer: a rules engine compares the two sources later.
@@ -47,7 +63,7 @@ Every field is null or an object {value, quote, confidence, refused}
 Values
 - Enum fields use exactly the English codes from the schema, whatever language the source or the user speaks. Quotes stay in the source language.
 - employer: the company or agency that hires or recruits, as written. Never a person's name: "I am Ko Aung from HR" gives no employer unless a company is named.
-- jobTitle, workplace (city and address), travelArrangedBy (who arranges the trip), route (places the trip passes through), urgency (a deadline or pressure to decide or leave fast): short text as written in the source.
+- jobTitle, workplace (city and address), travelArrangedBy (the named person, company or agency that arranges the trip; never a pronoun such as "we", null if no one is named), route (places the trip passes through), urgency (a deadline or pressure to decide or leave fast): short text as written in the source.
 - destinationCountry: the country of the job, as an English country name.
 - salary: amount as a plain number with ASCII digits (convert Burmese and Thai digits, expand "15k" or "3 သိန်း"; for a range use the lowest amount), currency as an ISO 4217 code, period as one of the codes. If the source gives no amount, set amount to null.
 - workerFee: money the worker must pay (recruitment, placement, processing, deposit, training, travel, medical). "none" when the source says the worker pays nothing. Otherwise the amount and currency with ASCII digits, such as "15000 THB", or a few words if no amount is given.
@@ -125,8 +141,8 @@ export interface JobStore {
   get(jobId: string): JobExtraction | undefined;
 }
 
-export function createJobStore(now?: () => number): JobStore {
-  const cache = createTtlLru<JobExtraction>({ max: 500, ttlMs: TEN_MINUTES_MS, ...(now ? { now } : {}) });
+export function createJobStore(now?: () => number, ttlMs = TEN_MINUTES_MS): JobStore {
+  const cache = createTtlLru<JobExtraction>({ max: 2000, ttlMs: Math.max(ttlMs, TEN_MINUTES_MS), ...(now ? { now } : {}) });
   return { save: (id, data) => cache.set(id, data), get: (id) => cache.get(id) };
 }
 
@@ -183,7 +199,8 @@ export function normalizeFacts(raw: unknown, src: JobExtractSource | undefined, 
     if (!f.refused) delete f.refused;
     const v = f.value;
     const empty = v === 'not_mentioned' || v === false || (typeof v === 'string' && v.trim() === '');
-    if (empty && !f.refused) {
+    const filler = FREE_TEXT_KEYS.includes(k) && isFillerText(v);
+    if ((empty || filler) && !f.refused) {
       out[k] = null;
       continue;
     }
@@ -197,6 +214,15 @@ export function normalizeFacts(raw: unknown, src: JobExtractSource | undefined, 
   return out as unknown as JobFacts;
 }
 
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const sourceKey = (src: JobExtractSource | undefined) =>
+  src ? [src.text?.replace(/\s+/g, ' ').trim() ?? '', src.imageBase64 ? sha(src.imageBase64) : ''] : null;
+
+/** Hash of the normalised sources and language. The raw text is never kept as a key. */
+export function jobCacheKey(req: JobExtractRequest): string {
+  return sha(JSON.stringify(['job', req.language, sourceKey(req.ad), sourceKey(req.chat)]));
+}
+
 export interface JobExtractor {
   extract(req: JobExtractRequest): Promise<JobExtractResponse>;
   getStored(jobId: string): JobExtraction | undefined;
@@ -207,10 +233,22 @@ type GenClient = Pick<GoogleGenAI, 'models'>;
 export const JOB_READ_FAILED = 'Could not read the job details. Please try again.';
 
 /** One Gemini call for both sources. Any model or JSON failure is a 502, never invented facts. */
-export function createJobExtractor(cfg: Config, client: GenClient | undefined, store: JobStore = createJobStore()): JobExtractor {
+export function createJobExtractor(
+  cfg: Config,
+  client: GenClient | undefined,
+  store: JobStore = createJobStore(undefined, cfg.jobCacheTtlMs),
+): JobExtractor {
+  const ttlMs = cfg.cacheEnabled === false ? 0 : (cfg.jobCacheTtlMs ?? 0);
+  const results = createTtlLru<JobExtractResponse>({ max: 2000, ttlMs });
   return {
     async extract(req) {
       if (!client) throw new ApiError(502, 'upstream', 'Job extraction needs the model, which is not configured on this server.');
+      const key = ttlMs > 0 ? jobCacheKey(req) : undefined;
+      const hit = key ? results.get(key) : undefined;
+      if (hit && store.get(hit.jobId)) {
+        log('INFO', 'job_extract_cache_hit', {});
+        return structuredClone(hit);
+      }
       let raw: string | undefined;
       try {
         const res = await client.models.generateContent({
@@ -220,7 +258,7 @@ export function createJobExtractor(cfg: Config, client: GenClient | undefined, s
             systemInstruction: JOB_SYSTEM_PROMPT,
             responseMimeType: 'application/json',
             responseSchema: jobExtractSchema,
-            temperature: 0.1,
+            ...SAMPLING,
             ...thinkingOf(cfg),
             maxOutputTokens: 6144,
             abortSignal: AbortSignal.timeout(cfg.upstreamTimeoutMs),
@@ -245,7 +283,9 @@ export function createJobExtractor(cfg: Config, client: GenClient | undefined, s
       const jobId = `job_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
       store.save(jobId, { ad, chat });
       log('INFO', 'job_extract_parsed', { droppedFields: stats.dropped, unverifiedQuotes: stats.unverifiedQuotes });
-      return { jobId, ad, chat };
+      const response: JobExtractResponse = { jobId, ad, chat };
+      if (key) results.set(key, structuredClone(response));
+      return response;
     },
     getStored: (jobId) => store.get(jobId),
   };

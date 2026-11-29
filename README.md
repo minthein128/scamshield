@@ -58,7 +58,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/api-contract.md](do
 
 - **Likelihood, never accusation.** Reports say "shows signs of" and never call a named person or company a criminal.
 - **Leave quickly.** One button on every report clears the screen back to Home and stops any audio.
-- **Nothing stored from the check.** Images and message text are not stored or logged. Synced history keeps only the verdict, a score band, the title and the summary, and history can be turned off.
+- **Nothing stored from the check.** Images and message text are not stored or logged. Results are held in server memory for up to an hour so a repeat check gives the same answer, and are never written to disk or logs. Synced history keeps only the verdict, a score band, the title and the summary, and history can be turned off.
 - **Consent first.** Signal sharing is off until the user turns it on during setup or in Settings.
 - **Hashed network.** Phones, handles and accounts are stored as HMAC-SHA256 hashes, signals expire after 90 days, and clients cannot read the network directly.
 
@@ -72,7 +72,6 @@ All runs use `gemini-3.5-flash-lite` and the production prompt. A public evaluat
 | --- | --- | --- |
 | Synthetic screenshots, 5 languages ([results](bench/RESULTS-v2.md)) | 24 | Protection Score **89.7**. 0 critical failures, 0 dangerous messages called safe, 0 false alarms, 48/48 quotes found in the image, verdict stable in 98% of 210 variants (blur, crop, dark mode, prompt injection) |
 | Synthetic text eval (`server/eval`) | 31 | **31/31** correct, 0 responses with certainty wording after the guard, p50 2.8 s, p95 4.4 s |
-| Real redacted screenshots | 54 | Protection Score **66.6**, provisional, on draft labels |
 
 ## Built with
 

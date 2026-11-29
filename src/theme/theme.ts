@@ -6,6 +6,7 @@ export const colors = {
   brandRedDeep: '#8E2614',
   brandGold: '#F2B01E',
   brandGoldSoft: '#FCEFD2',
+  brandGoldDeep: '#8A5A00',
   brandCream: '#FFF6EA',
   brandInk: '#1F1A17',
 
@@ -24,7 +25,7 @@ export const colors = {
 
   // Typography Neutrals
   textPrimary: '#1F1A17',
-  textSecondary: '#57504A',
+  textSecondary: '#4E4741',
   textMuted: '#6B635C',
   textLight: '#DDD3C7',
   textLighter: '#EFE8DF',

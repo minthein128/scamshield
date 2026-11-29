@@ -117,7 +117,11 @@ describe('grounding', () => {
     const generateContent = vi.fn(async () => {
       throw new Error('boom');
     });
-    expect(await createGrounder(cfg, { models: { generateContent } } as never).ground(req, base, 5000)).toEqual({ flags: [], sources: [] });
+    expect(await createGrounder(cfg, { models: { generateContent } } as never).ground(req, base, 5000)).toEqual({
+      flags: [],
+      sources: [],
+      incomplete: true,
+    });
   });
 
   it('is disabled by GROUNDING=0 or a tiny budget', async () => {
@@ -214,5 +218,35 @@ describe('grounding', () => {
 
   it('does not ground on phone numbers alone', () => {
     expect(needsGrounding({ ...base, entities: { companies: [], phones: ['+66 81 234 5678'], domains: [] } })).toBe(false);
+  });
+});
+
+describe('source relevance', () => {
+  const redirect = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/';
+  const res = {
+    candidates: [
+      {
+        groundingMetadata: {
+          groundingChunks: [
+            { web: { title: 'apple.com', uri: `${redirect}a` } },
+            { web: { title: 'KBZPay scam warning - wikipedia.org', uri: `${redirect}b` } },
+            { web: { title: 'consumer.gov.mm', uri: `${redirect}c` } },
+          ],
+        },
+      },
+    ],
+  };
+  const query = { companies: ['KBZPay'], domains: ['kbz-pay-verify-account.example.com'] };
+
+  it('drops a common platform that does not name anything checked', () => {
+    expect(extractSources(res, query).map((s) => s.title)).toEqual(['KBZPay scam warning - wikipedia.org', 'consumer.gov.mm']);
+  });
+
+  it('keeps a common platform the check is about', () => {
+    expect(extractSources(res, { companies: ['Apple'], domains: [] }).map((s) => s.title)).toContain('apple.com');
+  });
+
+  it('leaves sources untouched without a query', () => {
+    expect(extractSources(res)).toHaveLength(3);
   });
 });

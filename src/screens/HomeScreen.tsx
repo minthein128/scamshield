@@ -16,6 +16,7 @@ import { VERDICT_STYLES } from '../lib/report';
 import { entryLabel } from '../lib/labels';
 import { resultWord } from '../lib/attention';
 import { formatRelative } from '../lib/time';
+import { useRecentHidden } from '../lib/quickExit';
 import theme from '../theme/theme';
 
 const { colors, fonts } = theme;
@@ -30,6 +31,7 @@ export const HomeScreen: React.FC<TabScreenProps<'Home'>> = ({ navigation }) => 
   const layout = useLayout();
   const iconOnlyHelp = layout.width < 380;
   const [showAll, setShowAll] = useState(false);
+  const [recentHidden, showRecent] = useRecentHidden();
   const startCheck = (intent: 'link' | 'image' | 'text') => navigation.navigate('Check', { intent, nonce: Date.now() });
 
   const checkCard = (style?: StyleProp<ViewStyle>) => (
@@ -54,7 +56,7 @@ export const HomeScreen: React.FC<TabScreenProps<'Home'>> = ({ navigation }) => 
       header={
         <View style={styles.brandRow}>
           <View style={styles.brandSlot}>
-            <BrandLockup header />
+            <BrandLockup header hideMark={layout.isExpanded} />
           </View>
           <TouchableOpacity testID="home-get-help" accessibilityRole="button" accessibilityLabel={t('help.a11y')} activeOpacity={0.7} onPress={() => navigation.navigate('GetHelp')} style={[styles.helpButton, iconOnlyHelp && styles.helpButtonIcon]}>
             <Icon name="phone" size={20} color={colors.textPrimary} />
@@ -83,6 +85,9 @@ export const HomeScreen: React.FC<TabScreenProps<'Home'>> = ({ navigation }) => 
         <Icon name="chevron" size={22} color={colors.textMuted} />
       </TouchableOpacity>
 
+      {recentHidden ? (
+        <Button testID="recent-show" label={t('recent.show')} variant="secondary" onPress={showRecent} />
+      ) : (
       <View style={{ gap: 8 }}>
         <SectionTitle>{t('recent.title')}</SectionTitle>
         {history.length === 0 ? (
@@ -120,6 +125,7 @@ export const HomeScreen: React.FC<TabScreenProps<'Home'>> = ({ navigation }) => 
           </TouchableOpacity>
         ) : null}
       </View>
+      )}
 
     </Screen>
   );
@@ -147,7 +153,7 @@ const styles = StyleSheet.create({
   radar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
   radarTitle: { color: colors.textPrimary, fontSize: 16, lineHeight: 22, fontFamily: fonts.bold },
   radarBody: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
-  helpButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.borderDark, backgroundColor: colors.white },
+  helpButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.borderDark, backgroundColor: colors.white },
   helpButtonIcon: { width: 48, height: 48, minHeight: 48, paddingHorizontal: 0, borderRadius: 24, justifyContent: 'center' },
   helpButtonText: { color: colors.textPrimary, fontSize: 14, lineHeight: 20, fontFamily: fonts.bold, includeFontPadding: false },
   verdict: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999 },

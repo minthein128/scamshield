@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   cardOptional: { color: colors.textSecondary, fontSize: 14, fontFamily: fonts.semiBold },
   cardHint: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, marginTop: -6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.borderLight, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 48, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: colors.borderLight, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   chipOn: { backgroundColor: colors.brandInk, borderColor: colors.brandInk },
   chipText: { color: colors.textPrimary, fontSize: 15, lineHeight: 20, fontFamily: fonts.bold, includeFontPadding: false },
   box: { borderRadius: 14, borderWidth: 1, borderColor: colors.borderLight, backgroundColor: colors.background, padding: 12, gap: 10 },
