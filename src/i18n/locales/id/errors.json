@@ -25,7 +25,7 @@
     },
     "server_unreachable": {
       "title": "$t(common:appName) tidak dapat dijangkau",
-      "message": "Internet Anda berfungsi, tetapi layanan pemeriksaan kami tidak menjawab saat ini. Coba lagi sebentar lagi."
+      "message": "Kami tidak dapat menjangkau $t(common:appName). Periksa koneksi Anda dan coba lagi."
     },
     "timeout": {
       "title": "Pemeriksaan terlalu lama",
