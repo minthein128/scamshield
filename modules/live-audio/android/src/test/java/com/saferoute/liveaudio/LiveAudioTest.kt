@@ -241,3 +241,14 @@ class RouteTest {
         assertEquals(Route.HEADSET, chooseRoute(listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_WIRED_HEADSET)))
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SilenceTest {
+    @Test
+    fun leadInIsZeroedPcm16AtPlaybackRate() {
+        val pcm = Pcm.silence24k(300)
+        assertEquals(24_000 * 300 / 1000 * 2, pcm.size)
+        assertTrue(pcm.all { it == 0.toByte() })
+    }
+}

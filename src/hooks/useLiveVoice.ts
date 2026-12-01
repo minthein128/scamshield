@@ -5,7 +5,7 @@ import { ensureApiUrl, refreshApiUrl } from '../config/runtime';
 import { createLiveAudio } from '../lib/liveAudio';
 import { createLiveSession, type LiveAction, type LiveSessionDeps, type LiveView, type SocketLike } from '../lib/liveSession';
 import { ensureMicrophone } from '../lib/permissions';
-import { speak, stopSpeaking } from '../lib/speech';
+import { speak, stopSpeaking, warmVoices } from '../lib/speech';
 import { getAuthToken } from '../services/token';
 
 export type { LiveAction, LiveErrorCode, LiveState, LiveView } from '../lib/liveSession';
@@ -40,6 +40,7 @@ export const realDeps: LiveSessionDeps = {
   getToken: getAuthToken,
   playWarning,
   stopWarning: stopSpeaking,
+  warmVoice: warmVoices,
   ensureMic: () => ensureMicrophone(),
 };
 

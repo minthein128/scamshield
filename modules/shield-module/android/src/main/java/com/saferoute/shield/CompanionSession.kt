@@ -161,8 +161,9 @@ class CompanionSession(
                 main.post(warningTimer)
                 return@fetchWarning
             }
-            audio.play(pcm)
-            main.postDelayed(warningTimer, WavPcm.durationMs(pcm) + WARNING_TAIL_MS)
+            audio.play(pcm) { leadInMs ->
+                if (isActive) main.postDelayed(warningTimer, leadInMs + WavPcm.durationMs(pcm) + WARNING_TAIL_MS)
+            }
         }
     }
 

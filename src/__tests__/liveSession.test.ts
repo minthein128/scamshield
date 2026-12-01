@@ -256,6 +256,19 @@ describe('live session', () => {
     expect(h.sockets).toHaveLength(0);
   });
 
+  it('starts the voice lookup before the mic prompt and still speaks the warning before the socket', async () => {
+    const warmVoice = jest.fn(() => {
+      h.order.push('warm');
+    });
+    const ensureMic = jest.fn(async () => {
+      h.order.push('mic');
+      return 'granted' as const;
+    });
+    const h = setup({ warmVoice, ensureMic });
+    await h.session.start();
+    expect(h.order.slice(0, 4)).toEqual(['warm', 'mic', 'warning', 'socket']);
+  });
+
   it('ends in declined, not mic_denied, when the user taps Not now on the reason', async () => {
     const ensureMic = jest.fn(async () => 'declined' as const);
     const h = setup({ ensureMic });

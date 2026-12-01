@@ -52,6 +52,7 @@ export interface LiveSessionDeps {
   playWarning: (text: string, language: LanguageCode) => Promise<void>;
   stopWarning: () => void;
   /** Explains and requests the microphone. Resolves 'granted' when it is on. */
+  warmVoice?: () => void;
   ensureMic?: () => Promise<'granted' | 'declined' | 'denied' | 'blocked'>;
 }
 
@@ -278,6 +279,13 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
       audio = deps.createAudio();
     } catch {
       return fail('audio');
+    }
+    if (!opts.skipWarning) {
+      try {
+        deps.warmVoice?.();
+      } catch {
+        // best effort
+      }
     }
     const mic = deps.ensureMic ? await Promise.resolve().then(deps.ensureMic).catch(() => 'denied' as const) : 'granted';
     if (mic === 'declined') return finish({ state: 'declined' });

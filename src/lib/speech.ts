@@ -16,14 +16,34 @@ export function pickSpeechLocale(voiceLanguages: string[], code: LanguageCode): 
   return findVoiceLocale(voiceLanguages, code) ?? languageOption('en').speechLocale;
 }
 
+let voiceCache: string[] | null = null;
+let voiceLookup: Promise<string[]> | null = null;
+
 async function availableVoiceLanguages(): Promise<string[]> {
-  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('voice list timeout')), 1500));
-  try {
-    const voices = await Promise.race([Speech.getAvailableVoicesAsync(), timeout]);
-    return voices.map(v => v.language);
-  } catch {
-    return [];
-  }
+  if (voiceCache) return voiceCache;
+  voiceLookup ??= (async () => {
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('voice list timeout')), 1500));
+    try {
+      const voices = await Promise.race([Speech.getAvailableVoicesAsync(), timeout]);
+      voiceCache = voices.map(v => v.language);
+      return voiceCache;
+    } catch {
+      return [];
+    } finally {
+      voiceLookup = null;
+    }
+  })();
+  return voiceLookup;
+}
+
+/** Starts the voice lookup early so the first spoken word does not wait for it. */
+export function warmVoices(): void {
+  availableVoiceLanguages().catch(() => undefined);
+}
+
+export function resetVoiceCacheForTests(): void {
+  voiceCache = null;
+  voiceLookup = null;
 }
 
 function speakLocally(text: string, locale: string, onEnd?: () => void): void {
