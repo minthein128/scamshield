@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import i18n from '../i18n';
 import { createMockClient } from '../api/mock';
 import type { CheckResponse } from '../api/types';
+import { LiveVoiceSheet } from '../components/LiveVoiceSheet';
 import { ReportScreen } from '../screens/ReportScreen';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -27,8 +28,8 @@ jest.mock('../lib/speech', () => ({ ...jest.requireActual('../lib/speech'), spea
 
 const nav = () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true }) as never;
 
-async function renderReport(result: CheckResponse) {
-  render(<ReportScreen navigation={nav()} route={{ key: 'Report', name: 'Report', params: { result, language: 'en' } } as never} />);
+async function renderReport(result: CheckResponse, language = 'en') {
+  render(<ReportScreen navigation={nav()} route={{ key: 'Report', name: 'Report', params: { result, language } } as never} />);
   await act(async () => undefined);
 }
 
@@ -52,6 +53,13 @@ describe('Report screen, Low risk', () => {
     expect(screen.queryByTestId('report-disclaimer')).toBeNull();
     const style = [screen.getByTestId('report-warn').props.style].flat(3).filter(Boolean) as { borderWidth?: number }[];
     expect(style.some(s => s.borderWidth === 1)).toBe(false);
+  });
+});
+
+describe('Report screen, Talk to Kakwe', () => {
+  it('runs the live session in the report language, which the warning text is written in', async () => {
+    await renderReport({ ...base, verdict: 'danger', attention: undefined }, 'my');
+    expect(screen.UNSAFE_getByType(LiveVoiceSheet).props.language).toBe('my');
   });
 });
 
