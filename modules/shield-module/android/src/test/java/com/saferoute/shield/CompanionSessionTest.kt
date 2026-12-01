@@ -339,6 +339,18 @@ class CompanionSessionTest {
     }
 
     @Test
+    fun theConnectWaitCoversAFailedFirstHostAndAFullConnectToTheSecond() {
+        session.start(report("danger"))
+        var waited = 0
+        while (host.listener == null && waited++ < 5_000) advance(1)
+        assertEquals(CompanionState.CONNECTING, session.view.state)
+        advance(FailoverCompanionSocket.FAST_CONNECT_MS + OkHttpCompanionSocket.CONNECT_MS - 1)
+        assertEquals(CompanionState.CONNECTING, session.view.state)
+        advance(1)
+        assertEquals("unavailable", session.view.error)
+    }
+
+    @Test
     fun connectTimeoutAndSocketFailureEndWithUnavailable() {
         session.start(report("danger"))
         advance(900)

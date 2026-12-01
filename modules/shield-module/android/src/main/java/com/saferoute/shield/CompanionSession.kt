@@ -304,7 +304,7 @@ class CompanionSession(
 
     companion object {
         const val DEFAULT_CAP_MS = 300_000L
-        const val CONNECT_TIMEOUT_MS = 10_000L
+        const val CONNECT_TIMEOUT_MS = FailoverCompanionSocket.WORST_CONNECT_MS
         const val THINK_TIMEOUT_MS = 8_000L
         const val SETTLE_MS = 200L
         const val WARNING_TAIL_MS = 300L

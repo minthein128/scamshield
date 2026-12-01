@@ -156,9 +156,11 @@ class OkHttpCompanionSocket(url: String, listener: CompanionSocketListener, conn
     }
 
     companion object {
+        const val CONNECT_MS = 10_000L
+
         private val client by lazy {
             OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
+                .connectTimeout(CONNECT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(20, TimeUnit.SECONDS)
                 .build()
@@ -175,7 +177,7 @@ class FailoverCompanionSocket(
     private val listener: CompanionSocketListener,
     private val onOpened: (String) -> Unit = {},
     private val connect: (base: String, listener: CompanionSocketListener, fast: Boolean) -> CompanionSocket = { base, l, fast ->
-        OkHttpCompanionSocket(OkHttpCompanionSocket.liveUrl(base), l, if (fast) 4_000L else null)
+        OkHttpCompanionSocket(OkHttpCompanionSocket.liveUrl(base), l, if (fast) FAST_CONNECT_MS else null)
     },
 ) : CompanionSocket {
     @Volatile private var closed = false
@@ -205,5 +207,12 @@ class FailoverCompanionSocket(
     override fun close() {
         closed = true
         inner?.close()
+    }
+
+    companion object {
+        /** Connect cap for a host that has another host behind it. */
+        const val FAST_CONNECT_MS = 4_000L
+        /** Longest wait to reach a host: the first host's fast cap, then a full connect to the next. */
+        const val WORST_CONNECT_MS = FAST_CONNECT_MS + OkHttpCompanionSocket.CONNECT_MS
     }
 }
