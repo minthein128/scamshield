@@ -115,6 +115,23 @@ class PcmFramingTest {
         assertTrue(Pcm.toSamples(Pcm.decode(chunks[1])).all { it == 2000.toShort() })
         assertEquals(0f, meter.level(), 0f)
     }
+
+    @Test
+    fun aReadFailureReportsOnceAndLeavesTheEngineNotRunning() {
+        val failures = CopyOnWriteArrayList<String>()
+        val source = object : PcmSource {
+            override fun start() = Unit
+            override fun read(buf: ShortArray, count: Int): Int = -3
+            override fun stop() = Unit
+            override fun release() = Unit
+        }
+        val engine = CaptureEngine(source, LevelMeter(), {}, { failures += it })
+        engine.start()
+        waitUntil { failures.isNotEmpty() }
+        waitUntil { !engine.isRunning }
+        engine.stop()
+        assertEquals(1, failures.size)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

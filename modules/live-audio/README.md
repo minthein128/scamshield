@@ -33,7 +33,7 @@ RMS of each 100 ms input frame, and of each slice written to the track for outpu
 - The `AudioTrack` uses `USAGE_VOICE_COMMUNICATION` and `CONTENT_TYPE_SPEECH`, so the platform can use its output as the echo reference.
 - Choice: `AudioManager.MODE_IN_COMMUNICATION` is on by default. Several OEM echo cancellers only run in that mode, and speaker plus microphone at once on a phone squeals without it. The cost is call-style volume and routing, which the session controls explicitly.
 - Fallback: `setCommunicationMode(false)` (call it before `startCapture`) keeps `MODE_NORMAL`. Routing then uses `setSpeakerphoneOn` only, with no Bluetooth SCO. Both paths are in `AndroidAudioSession`; test both on a device and flip the default in `LiveAudioModule` if one model squeals.
-- Session: the first `startCapture` or `playChunk` requests transient audio focus, sets the mode and routes. `dispose()` restores mode, speakerphone, communication device and focus.
+- Session: the first `startCapture` or `playChunk` requests transient audio focus, sets the mode and routes. `dispose()` restores mode, speakerphone, communication device and focus. A permanent focus loss or a failed microphone read sends `onAudioError`, which ends the session in the app.
 - Routing: wired or USB headset, else Bluetooth (communication device on API 31+, SCO below), else the loudspeaker.
 
 ## Permissions

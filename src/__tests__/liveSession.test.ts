@@ -47,11 +47,12 @@ function setup(over: Partial<LiveSessionDeps> = {}, perm = true, result = RESULT
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];
   const order: string[] = [];
-  const chunkSink: { cb?: (b: string) => void } = {};
+  const chunkSink: { cb?: (b: string) => void; onError?: (message: string) => void } = {};
   const audio = {
     requestPermission: jest.fn(async () => perm),
-    startCapture: jest.fn(async (cb: (b: string) => void) => {
+    startCapture: jest.fn(async (cb: (b: string) => void, onError?: (message: string) => void) => {
       chunkSink.cb = cb;
+      chunkSink.onError = onError;
     }),
     stopCapture: jest.fn(async () => undefined),
     playChunk: jest.fn(),
@@ -199,6 +200,17 @@ describe('live session', () => {
     expect(h.audio.stopCapture).toHaveBeenCalled();
     expect(h.audio.dispose).toHaveBeenCalled();
     expect(h.deps.stopWarning).toHaveBeenCalled();
+  });
+
+  it('ends with the audio error when the microphone or audio focus is lost mid-session', async () => {
+    const h = setup();
+    await toListening(h);
+    h.chunkSink.onError?.('Audio focus lost');
+    expect(h.session.view).toMatchObject({ state: 'error', error: 'audio' });
+    expect(h.sockets[0].closed).toBe(true);
+    expect(h.audio.dispose).toHaveBeenCalled();
+    h.chunkSink.onError?.('AudioRecord read failed: -3');
+    expect(h.session.view).toMatchObject({ state: 'error', error: 'audio' });
   });
 
   it('maps server errors to error codes', async () => {

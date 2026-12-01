@@ -9,7 +9,7 @@ export interface LiveAudio {
   // Ask for microphone permission. Resolves false when denied.
   requestPermission(): Promise<boolean>;
   // Start capturing 16 kHz, mono, 16-bit little-endian PCM. Chunks are about 100 ms and base64 encoded.
-  startCapture(onChunk: (base64Pcm16k: string) => void): Promise<void>;
+  startCapture(onChunk: (base64Pcm16k: string) => void, onError?: (message: string) => void): Promise<void>;
   stopCapture(): Promise<void>;
   // Queue a 24 kHz, mono, 16-bit little-endian PCM chunk (base64) for gapless playback.
   playChunk(base64Pcm24k: string): void;

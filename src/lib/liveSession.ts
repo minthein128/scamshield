@@ -199,9 +199,12 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     capTimer = setTimeout(() => finish({ state: 'ended', remainingSec: 0, endedBy: 'cap' }), capMs);
     tick = setInterval(() => set({ remainingSec: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) }), 1000);
     audio
-      ?.startCapture(chunk => {
-        if (!view.muted && ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: 'audio', data: chunk }));
-      })
+      ?.startCapture(
+        chunk => {
+          if (!view.muted && ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: 'audio', data: chunk }));
+        },
+        () => fail('audio'),
+      )
       .catch(() => fail('audio'));
   };
 

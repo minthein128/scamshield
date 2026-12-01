@@ -25,7 +25,10 @@ class CaptureEngine(
             while (running) {
                 val n = source.read(buf, buf.size)
                 if (n < 0) {
-                    if (running) onFailure("AudioRecord read failed: $n")
+                    if (running) {
+                        running = false
+                        onFailure("AudioRecord read failed: $n")
+                    }
                     break
                 }
                 if (n > 0) assembler.push(buf, n)
