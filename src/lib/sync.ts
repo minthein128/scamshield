@@ -93,7 +93,7 @@ export function docToHistory(id: string, data: Record<string, unknown>): History
     id,
     createdAt,
     language: doc.language as LanguageCode,
-    result: { id, createdAt, kind, verdict, score, title, summary, spokenWarning: '', scamType, flags: [], linkChecks: [], actions: [], model: '' },
+    result: { id, createdAt, kind, verdict, score, title, summary, spokenWarning: summary, scamType, flags: [], linkChecks: [], actions: [], model: '' },
   };
 }
 

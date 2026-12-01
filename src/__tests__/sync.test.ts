@@ -65,6 +65,13 @@ describe('history sync mapping', () => {
     expect(back?.source).toBeUndefined();
   });
 
+  it('gives a synced report its summary as the spoken warning, as the companion does', () => {
+    const e = detailed(6);
+    const back = docToHistory(e.id, historyToDoc(e) as unknown as Record<string, unknown>);
+    expect(back?.result.spokenWarning).toBe(back?.result.summary);
+    expect(back?.result.spokenWarning).not.toBe('');
+  });
+
   it('rewrites an old full-report document in the slim shape', () => {
     const e = detailed(5);
     const legacy = { createdAt: e.createdAt, language: 'en', source: e.source, report: JSON.stringify(e.result) };

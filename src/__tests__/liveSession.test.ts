@@ -43,7 +43,7 @@ class FakeSocket implements SocketLike {
   }
 }
 
-function setup(over: Partial<LiveSessionDeps> = {}, perm = true) {
+function setup(over: Partial<LiveSessionDeps> = {}, perm = true, result = RESULT) {
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];
   const order: string[] = [];
@@ -79,7 +79,7 @@ function setup(over: Partial<LiveSessionDeps> = {}, perm = true) {
   };
   const views: LiveView[] = [];
   const onAction = jest.fn();
-  const session = createLiveSession({ result: RESULT, language: 'my', mode: 'self', home: 'MM', destination: 'TH', onAction }, deps, v => views.push(v));
+  const session = createLiveSession({ result, language: 'my', mode: 'self', home: 'MM', destination: 'TH', onAction }, deps, v => views.push(v));
   return { session, sockets, urls, order, audio, chunkSink, views, onAction, deps };
 }
 
@@ -105,6 +105,14 @@ describe('live session', () => {
     expect(h.sockets[0].sent[0].report).toMatchObject({ verdict: 'danger', score: 90 });
     expect(h.session.view.state).toBe('listening');
     expect(h.audio.startCapture).toHaveBeenCalled();
+  });
+
+  it('falls back to the summary when the report has no spoken warning, and still speaks first', async () => {
+    const spoken: string[] = [];
+    const h = setup({ playWarning: async text => void spoken.push(text) }, true, { ...RESULT, spokenWarning: '  ' });
+    await toListening(h);
+    expect(spoken).toEqual([RESULT.summary]);
+    expect(h.sockets).toHaveLength(1);
   });
 
   it('builds the socket url from the api base', () => {

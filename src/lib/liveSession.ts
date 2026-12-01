@@ -272,10 +272,12 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     };
   };
 
+  const warningText = options.result.spokenWarning.trim() || options.result.summary;
+
   const run = async (opts: { skipWarning?: boolean }) => {
     if (view.state !== 'idle') return;
     diag.info('live', 'start', { mode: options.mode, skipWarning: Boolean(opts.skipWarning) });
-    set({ state: 'connecting', caption: opts.skipWarning ? '' : options.result.spokenWarning });
+    set({ state: 'connecting', caption: opts.skipWarning ? '' : warningText });
     try {
       audio = deps.createAudio();
     } catch {
@@ -295,7 +297,7 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     if (cancelled || finished) return;
     if (!opts.skipWarning) {
       set({ state: 'speaking', warning: true });
-      await deps.playWarning(options.result.spokenWarning, options.language).catch(() => undefined);
+      await deps.playWarning(warningText, options.language).catch(() => undefined);
       if (cancelled || finished) return;
     }
     set({ state: 'connecting', warning: false, caption: '' });
