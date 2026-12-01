@@ -98,6 +98,7 @@ class ShieldService : Service(), ShieldOverlay.Listener {
         main.post {
             if (!started || !awaitingConsent || requestId != consentRequest) return@post
             awaitingConsent = false
+            main.removeCallbacks(consentTimer)
             if (consent == null) {
                 onConsentCancelled()
                 return@post
@@ -161,11 +162,23 @@ class ShieldService : Service(), ShieldOverlay.Listener {
         askConsent()
     }
 
+    private val consentTimer = Runnable { expireConsent() }
+
+    /** An unanswered dialog (left with Home) counts as a cancel; its late answer is then dropped. */
+    private fun expireConsent() {
+        if (!started || !awaitingConsent) return
+        awaitingConsent = false
+        ConsentActivity.dismiss(consentRequest)
+        onConsentCancelled()
+    }
+
     /** Shows the system screen-capture dialog through [ConsentActivity]. */
     private fun askConsent() {
         consentRequest += 1
         awaitingConsent = true
         consentAskedAt = SystemClock.elapsedRealtime()
+        main.removeCallbacks(consentTimer)
+        main.postDelayed(consentTimer, CONSENT_TIMEOUT_MS)
         if (companion == null) overlay?.reset()
         val intent = Intent(this, ConsentActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -174,6 +187,7 @@ class ShieldService : Service(), ShieldOverlay.Listener {
             startActivity(intent)
         } catch (e: Exception) {
             awaitingConsent = false
+            main.removeCallbacks(consentTimer)
             failCheck("Could not ask for screen capture permission.")
         }
     }
@@ -559,6 +573,7 @@ class ShieldService : Service(), ShieldOverlay.Listener {
 
     override fun onDestroy() {
         super.onDestroy()
+        main.removeCallbacks(consentTimer)
         overlay?.remove()
         overlay = null
         markStopped()
@@ -583,6 +598,8 @@ class ShieldService : Service(), ShieldOverlay.Listener {
         internal const val DIALOG_SETTLE_MS = 300L
         /** A tap this long after an unanswered dialog asks again (the user left the dialog with Home). */
         internal const val CONSENT_RETRY_MS = 10_000L
+        /** A dialog still unanswered after this is closed and treated as cancelled. */
+        internal const val CONSENT_TIMEOUT_MS = 30_000L
         /** A dismissed card or notice is off the screen in the first frame this long after the tap. */
         private const val FRESH_FRAME_MS = 34L
         private const val FRAME_WAIT_MS = 200L
