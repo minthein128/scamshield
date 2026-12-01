@@ -121,6 +121,19 @@ class RoutedPlaybackTest {
     }
 
     @Test
+    fun aSyncReadyRouteWithAFailedOpenLeavesNoStrandedWait() {
+        readySync = true
+        openFails = true
+        play("warning")
+        assertEquals(listOf("warning" to 0L), started)
+        openFails = false
+        play("next")
+        assertEquals(2, waits)
+        assertEquals("next" to 300L, started.last())
+        assertEquals(2, opens)
+    }
+
+    @Test
     fun aFailedOpenStillCallsBackAndTheNextPlayTriesAgain() {
         openFails = true
         play("warning")
