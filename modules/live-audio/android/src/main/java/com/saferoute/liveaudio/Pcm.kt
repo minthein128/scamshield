@@ -10,6 +10,8 @@ object Pcm {
     const val PLAYBACK_RATE = 24_000
     const val FRAME_SAMPLES = 1_600
 
+    fun silence24k(ms: Long): ByteArray = ByteArray((PLAYBACK_RATE * ms / 1000).toInt() * 2)
+
     fun encode(samples: ShortArray, count: Int = samples.size): String {
         val bytes = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until count) bytes.putShort(samples[i])

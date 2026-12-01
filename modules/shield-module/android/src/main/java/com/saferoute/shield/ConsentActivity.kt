@@ -79,5 +79,10 @@ class ConsentActivity : Activity() {
         private const val REQUEST_CODE = 4401
         private const val STATE_DELIVERED = "delivered"
         private var current: WeakReference<ConsentActivity>? = null
+
+        /** Closes the dialog of request [requestId] without reporting to the service. */
+        fun dismiss(requestId: Int) {
+            current?.get()?.takeIf { it.requestId == requestId }?.abandon()
+        }
     }
 }

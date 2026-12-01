@@ -18,14 +18,16 @@ jest.mock('shield-module', () => ({
   startShield: jest.fn(),
   stopShield: jest.fn(),
   setShieldAuthToken: jest.fn(),
+  updateShieldLanguage: jest.fn(async () => true),
   checkScreenNow: jest.fn(),
   addShieldStateListener: jest.fn(),
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
+let mockLanguage = 'en';
 jest.mock('../state/AppState', () => ({
-  useAppState: () => ({ language: 'en', profile: { homeCountry: 'MM', destinationCountry: 'TH', shareSignals: false } }),
+  useAppState: () => ({ language: mockLanguage, profile: { homeCountry: 'MM', destinationCountry: 'TH', shareSignals: false } }),
 }));
 jest.mock('../config/runtime', () => ({ useApiUrl: () => 'https://api.example.com' }));
 let mockToken: () => Promise<string | null> = async () => null;
@@ -91,7 +93,10 @@ beforeEach(async () => {
   off = registerPermissionHost({ explain, help });
 });
 
-afterEach(() => off());
+afterEach(() => {
+  off();
+  mockLanguage = 'en';
+});
 
 async function mount() {
   const view = renderHook(() => useShieldControl());
@@ -120,6 +125,21 @@ describe('useShieldControl', () => {
     });
     expect(result.current.step).toBe('overlay');
     expect(help).not.toHaveBeenCalled();
+  });
+
+  it('sends a language change to the shield without restarting it', async () => {
+    const { rerender } = await mount();
+    expect(shield.updateShieldLanguage).not.toHaveBeenCalled();
+    mockLanguage = 'my';
+    rerender({});
+    await act(async () => undefined);
+    expect(shield.updateShieldLanguage).toHaveBeenCalledTimes(1);
+    expect(shield.updateShieldLanguage).toHaveBeenCalledWith('my', expect.any(Object));
+    expect(shield.startShield).not.toHaveBeenCalled();
+    expect(shield.stopShield).not.toHaveBeenCalled();
+    rerender({});
+    await act(async () => undefined);
+    expect(shield.updateShieldLanguage).toHaveBeenCalledTimes(1);
   });
 
   it('clears a stale start error once the shield is running', async () => {

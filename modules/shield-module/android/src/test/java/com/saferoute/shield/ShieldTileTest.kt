@@ -113,6 +113,27 @@ class ShieldTileTest {
     }
 
     @Test
+    @Config(sdk = [34])
+    fun aLanguageChangeReachesTheRunningShieldAndTheTileWithoutARestart() {
+        configure()
+        val service = runShield()
+        startedServices()
+        assertTrue(ShieldLauncher.updateLanguage(app, "th", mapOf("a11yShield" to "Kakwe TH", "dropMe" to "x")))
+        idle()
+        assertEquals("th", service.languageForTest)
+        assertEquals("Kakwe TH", ShieldBridge.strings["a11yShield"])
+        assertEquals("Kakwe TH", service.overlayForTest?.strings?.get("a11yShield"))
+        assertTrue("no restart", startedServices().isEmpty())
+        val saved = ShieldStartConfig.load(app)!!
+        assertEquals("th", saved.language)
+        assertEquals("https://api.example.test", saved.apiUrl)
+        assertTrue(saved.shareSignals)
+        assertEquals("Kakwe TH", ShieldTileLogic.label(saved, "Kakwe shield"))
+        assertFalse(ShieldLauncher.updateLanguage(app, " ", null))
+        assertEquals("th", ShieldStartConfig.load(app)!!.language)
+    }
+
+    @Test
     fun labelUsesTheAppLanguageWhenKnown() {
         assertEquals("Kakwe shield", ShieldTileLogic.label(null, "Kakwe shield"))
         assertEquals("ကာကွယ် shield", ShieldTileLogic.label(ShieldStartConfig.fromOptions(options), "Kakwe shield"))

@@ -118,6 +118,7 @@ interface ShieldModuleType {
   startShield(options?: ShieldStartOptions): Promise<boolean>;
   setAuthToken(token: string | null): Promise<boolean>;
   setShareSignals(enabled: boolean): Promise<boolean>;
+  updateShieldLanguage(language: string, strings: ShieldStartOptions['strings'] | null): Promise<boolean>;
   stopShield(): Promise<boolean>;
   quickExit(): Promise<boolean>;
   isShieldRunning(): Promise<boolean>;
@@ -218,6 +219,19 @@ export async function setShieldShareSignals(enabled: boolean): Promise<boolean> 
   if (!nativeShieldModule) return true;
   try {
     return await nativeShieldModule.setShareSignals(enabled);
+  } catch {
+    return false;
+  }
+}
+
+/** Moves the shield to a new language without a restart or a new capture consent; the tile keeps it. */
+export async function updateShieldLanguage(
+  language: NonNullable<ShieldStartOptions['language']>,
+  strings?: ShieldStartOptions['strings']
+): Promise<boolean> {
+  if (!nativeShieldModule) return true;
+  try {
+    return await nativeShieldModule.updateShieldLanguage(language, strings ?? null);
   } catch {
     return false;
   }
@@ -362,6 +376,7 @@ export default {
   startShield,
   setShieldAuthToken,
   setShieldShareSignals,
+  updateShieldLanguage,
   stopShield,
   quickExit,
   isShieldRunning,

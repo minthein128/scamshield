@@ -275,6 +275,36 @@ class ShieldConsentTest {
     }
 
     @Test
+    @Config(sdk = [31])
+    fun aDialogLeftWithHomeTimesOutAsACancelAndItsLateAnswerIsDropped() {
+        val service = startShield()
+        val id = tap(service).single()
+        ShadowLooper.idleMainLooper(ShieldService.CONSENT_TIMEOUT_MS - 1, TimeUnit.MILLISECONDS)
+        assertNull("still waiting just before the timeout", service.overlayForTest!!.cardModelForTest)
+        ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS)
+        val notice = service.overlayForTest!!.cardModelForTest
+        assertEquals(ShieldStrings.DEFAULT.captureCancelled, notice?.title)
+        grant(service, id)
+        assertTrue("a late answer opens nothing", opened.isEmpty())
+        val next = tap(service).single()
+        assertNotEquals(id, next)
+        grant(service, next)
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun anAnsweredDialogDoesNotTimeOutLater() {
+        val service = startShield()
+        grant(service, tap(service).single())
+        waitFor("the check") { checkFinished(service) }
+        ShadowLooper.idleMainLooper(ShieldService.CONSENT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        assertTrue(service.hasProjection())
+        val card = service.overlayForTest!!.cardModelForTest
+        assertNotEquals("no cancel notice", ShieldStrings.DEFAULT.captureCancelled, card?.title)
+    }
+
+    @Test
     @Config(sdk = [34])
     fun rapidTapsOpenOneDialogAndTapsDuringTheCheckAreIgnored() {
         gate = CountDownLatch(1)

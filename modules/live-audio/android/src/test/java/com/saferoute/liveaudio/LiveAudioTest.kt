@@ -115,6 +115,23 @@ class PcmFramingTest {
         assertTrue(Pcm.toSamples(Pcm.decode(chunks[1])).all { it == 2000.toShort() })
         assertEquals(0f, meter.level(), 0f)
     }
+
+    @Test
+    fun aReadFailureReportsOnceAndLeavesTheEngineNotRunning() {
+        val failures = CopyOnWriteArrayList<String>()
+        val source = object : PcmSource {
+            override fun start() = Unit
+            override fun read(buf: ShortArray, count: Int): Int = -3
+            override fun stop() = Unit
+            override fun release() = Unit
+        }
+        val engine = CaptureEngine(source, LevelMeter(), {}, { failures += it })
+        engine.start()
+        waitUntil { failures.isNotEmpty() }
+        waitUntil { !engine.isRunning }
+        engine.stop()
+        assertEquals(1, failures.size)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -239,5 +256,16 @@ class RouteTest {
         assertEquals(Route.SPEAKER, chooseRoute(listOf(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)))
         assertEquals(Route.BLUETOOTH, chooseRoute(listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)))
         assertEquals(Route.HEADSET, chooseRoute(listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_WIRED_HEADSET)))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SilenceTest {
+    @Test
+    fun leadInIsZeroedPcm16AtPlaybackRate() {
+        val pcm = Pcm.silence24k(300)
+        assertEquals(24_000 * 300 / 1000 * 2, pcm.size)
+        assertTrue(pcm.all { it == 0.toByte() })
     }
 }

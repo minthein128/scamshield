@@ -43,15 +43,16 @@ class FakeSocket implements SocketLike {
   }
 }
 
-function setup(over: Partial<LiveSessionDeps> = {}, perm = true) {
+function setup(over: Partial<LiveSessionDeps> = {}, perm = true, result = RESULT) {
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];
   const order: string[] = [];
-  const chunkSink: { cb?: (b: string) => void } = {};
+  const chunkSink: { cb?: (b: string) => void; onError?: (message: string) => void } = {};
   const audio = {
     requestPermission: jest.fn(async () => perm),
-    startCapture: jest.fn(async (cb: (b: string) => void) => {
+    startCapture: jest.fn(async (cb: (b: string) => void, onError?: (message: string) => void) => {
       chunkSink.cb = cb;
+      chunkSink.onError = onError;
     }),
     stopCapture: jest.fn(async () => undefined),
     playChunk: jest.fn(),
@@ -79,7 +80,7 @@ function setup(over: Partial<LiveSessionDeps> = {}, perm = true) {
   };
   const views: LiveView[] = [];
   const onAction = jest.fn();
-  const session = createLiveSession({ result: RESULT, language: 'my', mode: 'self', home: 'MM', destination: 'TH', onAction }, deps, v => views.push(v));
+  const session = createLiveSession({ result, language: 'my', mode: 'self', home: 'MM', destination: 'TH', onAction }, deps, v => views.push(v));
   return { session, sockets, urls, order, audio, chunkSink, views, onAction, deps };
 }
 
@@ -105,6 +106,14 @@ describe('live session', () => {
     expect(h.sockets[0].sent[0].report).toMatchObject({ verdict: 'danger', score: 90 });
     expect(h.session.view.state).toBe('listening');
     expect(h.audio.startCapture).toHaveBeenCalled();
+  });
+
+  it('falls back to the summary when the report has no spoken warning, and still speaks first', async () => {
+    const spoken: string[] = [];
+    const h = setup({ playWarning: async text => void spoken.push(text) }, true, { ...RESULT, spokenWarning: '  ' });
+    await toListening(h);
+    expect(spoken).toEqual([RESULT.summary]);
+    expect(h.sockets).toHaveLength(1);
   });
 
   it('builds the socket url from the api base', () => {
@@ -193,6 +202,17 @@ describe('live session', () => {
     expect(h.deps.stopWarning).toHaveBeenCalled();
   });
 
+  it('ends with the audio error when the microphone or audio focus is lost mid-session', async () => {
+    const h = setup();
+    await toListening(h);
+    h.chunkSink.onError?.('Audio focus lost');
+    expect(h.session.view).toMatchObject({ state: 'error', error: 'audio' });
+    expect(h.sockets[0].closed).toBe(true);
+    expect(h.audio.dispose).toHaveBeenCalled();
+    h.chunkSink.onError?.('AudioRecord read failed: -3');
+    expect(h.session.view).toMatchObject({ state: 'error', error: 'audio' });
+  });
+
   it('maps server errors to error codes', async () => {
     const h = setup();
     await toListening(h);
@@ -254,6 +274,19 @@ describe('live session', () => {
     await h.session.start();
     expect(h.session.view).toMatchObject({ state: 'error', error: 'mic_denied' });
     expect(h.sockets).toHaveLength(0);
+  });
+
+  it('starts the voice lookup before the mic prompt and still speaks the warning before the socket', async () => {
+    const warmVoice = jest.fn(() => {
+      h.order.push('warm');
+    });
+    const ensureMic = jest.fn(async () => {
+      h.order.push('mic');
+      return 'granted' as const;
+    });
+    const h = setup({ warmVoice, ensureMic });
+    await h.session.start();
+    expect(h.order.slice(0, 4)).toEqual(['warm', 'mic', 'warning', 'socket']);
   });
 
   it('ends in declined, not mic_denied, when the user taps Not now on the reason', async () => {

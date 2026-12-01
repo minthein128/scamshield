@@ -51,7 +51,13 @@ class CompanionSessionTest {
             captureStops++
             onChunk = null
         }
-        override fun play(pcm24k: ByteArray) { played += pcm24k.size }
+        var startDelayed = false
+        var pendingStart: ((Long) -> Unit)? = null
+        var leadInMs = 0L
+        override fun play(pcm24k: ByteArray, onStarted: (Long) -> Unit) {
+            played += pcm24k.size
+            if (startDelayed) pendingStart = onStarted else onStarted(leadInMs)
+        }
         override fun flush() { flushes++ }
         override fun inputLevel() = 0f
         override fun outputLevel() = 0f
@@ -202,6 +208,30 @@ class CompanionSessionTest {
     }
 
     @Test
+    fun liveOpensOnlyAfterTheWarningHasPlayedFromItsStart() {
+        audio.startDelayed = true
+        session.start(report("danger"))
+        advance(2_000)
+        assertEquals("route still switching", CompanionState.WARNING, session.view.state)
+        audio.pendingStart!!(300)
+        advance(500 + 300 + 299)
+        assertEquals(CompanionState.WARNING, session.view.state)
+        advance(2)
+        assertEquals(CompanionState.CONNECTING, session.view.state)
+    }
+
+    @Test
+    fun endingMidWaitNeverOpensLive() {
+        audio.startDelayed = true
+        session.start(report("danger"))
+        session.end(EndReason.USER)
+        audio.pendingStart!!(300)
+        advance(5_000)
+        assertNull(host.socket)
+        assertEquals(CompanionState.ENDED, session.view.state)
+    }
+
+    @Test
     fun opensLiveEvenWhenTheWarningAudioIsMissing() {
         host.warningWav = null
         session.start(report("danger"))
@@ -306,6 +336,18 @@ class CompanionSessionTest {
         toListening()
         frame("""{"type":"closed","reason":"cap"}""")
         assertEquals(EndReason.CAP, session.view.endedBy)
+    }
+
+    @Test
+    fun theConnectWaitCoversAFailedFirstHostAndAFullConnectToTheSecond() {
+        session.start(report("danger"))
+        var waited = 0
+        while (host.listener == null && waited++ < 5_000) advance(1)
+        assertEquals(CompanionState.CONNECTING, session.view.state)
+        advance(FailoverCompanionSocket.FAST_CONNECT_MS + OkHttpCompanionSocket.CONNECT_MS - 1)
+        assertEquals(CompanionState.CONNECTING, session.view.state)
+        advance(1)
+        assertEquals("unavailable", session.view.error)
     }
 
     @Test

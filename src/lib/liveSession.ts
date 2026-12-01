@@ -51,6 +51,8 @@ export interface LiveSessionDeps {
   /** Plays the approved spoken warning and resolves when it ends. */
   playWarning: (text: string, language: LanguageCode) => Promise<void>;
   stopWarning: () => void;
+  /** Starts the local voice lookup early, so the warning does not wait for it after the mic prompt. */
+  warmVoice?: () => void;
   /** Explains and requests the microphone. Resolves 'granted' when it is on. */
   ensureMic?: () => Promise<'granted' | 'declined' | 'denied' | 'blocked'>;
 }
@@ -197,9 +199,12 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     capTimer = setTimeout(() => finish({ state: 'ended', remainingSec: 0, endedBy: 'cap' }), capMs);
     tick = setInterval(() => set({ remainingSec: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) }), 1000);
     audio
-      ?.startCapture(chunk => {
-        if (!view.muted && ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: 'audio', data: chunk }));
-      })
+      ?.startCapture(
+        chunk => {
+          if (!view.muted && ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: 'audio', data: chunk }));
+        },
+        () => fail('audio'),
+      )
       .catch(() => fail('audio'));
   };
 
@@ -270,14 +275,23 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     };
   };
 
+  const warningText = options.result.spokenWarning.trim() || options.result.summary;
+
   const run = async (opts: { skipWarning?: boolean }) => {
     if (view.state !== 'idle') return;
     diag.info('live', 'start', { mode: options.mode, skipWarning: Boolean(opts.skipWarning) });
-    set({ state: 'connecting', caption: opts.skipWarning ? '' : options.result.spokenWarning });
+    set({ state: 'connecting', caption: opts.skipWarning ? '' : warningText });
     try {
       audio = deps.createAudio();
     } catch {
       return fail('audio');
+    }
+    if (!opts.skipWarning) {
+      try {
+        deps.warmVoice?.();
+      } catch {
+        // best effort
+      }
     }
     const mic = deps.ensureMic ? await Promise.resolve().then(deps.ensureMic).catch(() => 'denied' as const) : 'granted';
     if (mic === 'declined') return finish({ state: 'declined' });
@@ -286,7 +300,7 @@ export function createLiveSession(options: LiveSessionOptions, deps: LiveSession
     if (cancelled || finished) return;
     if (!opts.skipWarning) {
       set({ state: 'speaking', warning: true });
-      await deps.playWarning(options.result.spokenWarning, options.language).catch(() => undefined);
+      await deps.playWarning(warningText, options.language).catch(() => undefined);
       if (cancelled || finished) return;
     }
     set({ state: 'connecting', warning: false, caption: '' });

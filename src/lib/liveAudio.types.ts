@@ -1,7 +1,7 @@
 /** Same shape as docs/live-audio-contract.md. */
 export interface LiveAudio {
   requestPermission(): Promise<boolean>;
-  startCapture(onChunk: (base64Pcm16k: string) => void): Promise<void>;
+  startCapture(onChunk: (base64Pcm16k: string) => void, onError?: (message: string) => void): Promise<void>;
   stopCapture(): Promise<void>;
   playChunk(base64Pcm24k: string): void;
   stopPlayback(): void;

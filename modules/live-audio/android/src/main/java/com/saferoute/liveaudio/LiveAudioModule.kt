@@ -2,6 +2,7 @@ package com.saferoute.liveaudio
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import androidx.core.content.ContextCompat
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
@@ -94,7 +95,11 @@ class LiveAudioModule : Module() {
 
     @Synchronized
     private fun openCapture() {
-        if (capture?.isRunning == true) return
+        capture?.let {
+            if (it.isRunning) return
+            it.stop()
+        }
+        capture = null
         ensureSession().begin()
         val source = try {
             AudioRecordSource()
@@ -114,7 +119,9 @@ class LiveAudioModule : Module() {
         session?.let { return it }
         val context = appContext.reactContext
             ?: throw CodedException("ERR_NO_CONTEXT", "React context is not available", null)
-        return AndroidAudioSession(context, communicationMode).also { session = it }
+        return AndroidAudioSession(context, communicationMode, onFocusChange = { change ->
+            if (change == AudioManager.AUDIOFOCUS_LOSS) sendEvent("onAudioError", mapOf("message" to "Audio focus lost"))
+        }).also { session = it }
     }
 
     @Synchronized

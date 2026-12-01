@@ -90,7 +90,7 @@ export const ReportScreen: React.FC<RootScreenProps<'Report'>> = ({ navigation, 
   const [liveOpen, setLiveOpen] = useState(false);
   const [barHeight, setBarHeight] = useState(0);
   const [measured, setMeasured] = useState<{ key?: string; warn?: number; label?: number; sub?: number }>({});
-  const { profile, language: settingLanguage } = useAppState();
+  const { profile } = useAppState();
   const { width } = useWindowDimensions();
   const layout = useLayout();
   const tablet = layout.isTablet;
@@ -378,7 +378,7 @@ export const ReportScreen: React.FC<RootScreenProps<'Report'>> = ({ navigation, 
       <LiveVoiceSheet
         visible={liveOpen}
         result={result}
-        language={settingLanguage}
+        language={language}
         home={profile.homeCountry}
         destination={profile.destinationCountry}
         onClose={() => setLiveOpen(false)}

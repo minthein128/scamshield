@@ -12,7 +12,11 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
 
 @SuppressLint("MissingPermission")
 class AudioRecordSource : PcmSource {
@@ -130,7 +134,10 @@ class AndroidAudioSession(
     @Volatile var communicationMode: Boolean = true,
     private val onFocusChange: (Int) -> Unit = {},
 ) : AudioSession {
+    private val appContext = context
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var pendingDevice: AudioDeviceInfo? = null
+    private var routeBluetooth = false
     private var active = false
     private var savedMode = AudioManager.MODE_NORMAL
     private var savedSpeaker = false
@@ -171,6 +178,8 @@ class AndroidAudioSession(
     private fun route() {
         val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         val choice = chooseRoute(outputs.map { it.type })
+        routeBluetooth = choice == Route.BLUETOOTH
+        pendingDevice = null
         if (Build.VERSION.SDK_INT >= 31 && communicationMode) {
             val wanted = when (choice) {
                 Route.HEADSET -> WIRED_TYPES
@@ -178,7 +187,10 @@ class AndroidAudioSession(
                 Route.SPEAKER -> setOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
             }
             val device = audio.availableCommunicationDevices.firstOrNull { it.type in wanted }
-            if (device != null && audio.setCommunicationDevice(device)) return
+            if (device != null && audio.setCommunicationDevice(device)) {
+                pendingDevice = device
+                return
+            }
         }
         @Suppress("DEPRECATION")
         when (choice) {
@@ -191,6 +203,92 @@ class AndroidAudioSession(
                 }
             }
             Route.SPEAKER -> audio.isSpeakerphoneOn = true
+        }
+    }
+
+    /**
+     * Posts [onReady] to [handler] once the chosen output is live, or after a cap. Never calls it
+     * synchronously, and never after [RouteWait.cancel]. Call on [handler]'s thread.
+     */
+    @Synchronized
+    fun awaitRoute(handler: Handler, onReady: () -> Unit): RouteWait {
+        val wait = RouteWait(handler, pendingDevice, scoStarted, if (routeBluetooth) 1_500L else 300L, onReady)
+        wait.start()
+        return wait
+    }
+
+    inner class RouteWait internal constructor(
+        private val handler: Handler,
+        private val device: AudioDeviceInfo?,
+        private val sco: Boolean,
+        private val capMs: Long,
+        private val onReady: () -> Unit,
+    ) {
+        private var done = false
+        private var cancelled = false
+        private var receiver: BroadcastReceiver? = null
+        private val fire = Runnable { finish() }
+        private val deliver = Runnable { if (!cancelled) onReady() }
+        private val poll = object : Runnable {
+            override fun run() {
+                if (done) return
+                if (deviceReady()) finish() else handler.postDelayed(this, POLL_MS)
+            }
+        }
+
+        private fun deviceReady() =
+            Build.VERSION.SDK_INT >= 31 && device != null && audio.communicationDevice?.id == device.id
+
+        internal fun start() {
+            handler.postDelayed(fire, capMs)
+            try {
+                when {
+                    device != null -> poll.run()
+                    sco -> waitForSco()
+                    else -> finish()
+                }
+            } catch (e: Exception) {
+                finish()
+            }
+        }
+
+        private fun waitForSco() {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: Intent?) {
+                    if (scoConnected(intent)) finish()
+                }
+            }
+            val filter = IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
+            val sticky = if (Build.VERSION.SDK_INT >= 33) {
+                appContext.registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                appContext.registerReceiver(r, filter)
+            }
+            receiver = r
+            if (scoConnected(sticky)) finish()
+        }
+
+        private fun scoConnected(intent: Intent?) =
+            intent?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1) == AudioManager.SCO_AUDIO_STATE_CONNECTED
+
+        private fun finish() {
+            if (done) return
+            stopWaiting()
+            handler.post(deliver)
+        }
+
+        private fun stopWaiting() {
+            done = true
+            handler.removeCallbacks(fire)
+            handler.removeCallbacks(poll)
+            receiver?.let { runCatching { appContext.unregisterReceiver(it) } }
+            receiver = null
+        }
+
+        fun cancel() {
+            cancelled = true
+            stopWaiting()
+            handler.removeCallbacks(deliver)
         }
     }
 
@@ -223,5 +321,9 @@ class AndroidAudioSession(
             @Suppress("DEPRECATION")
             audio.abandonAudioFocus(focusListener)
         }
+    }
+
+    private companion object {
+        const val POLL_MS = 40L
     }
 }

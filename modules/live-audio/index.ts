@@ -4,7 +4,7 @@ import { requireNativeModule } from 'expo-modules-core';
 /** Same shape as docs/live-audio-contract.md. */
 export interface LiveAudio {
   requestPermission(): Promise<boolean>;
-  startCapture(onChunk: (base64Pcm16k: string) => void): Promise<void>;
+  startCapture(onChunk: (base64Pcm16k: string) => void, onError?: (message: string) => void): Promise<void>;
   stopCapture(): Promise<void>;
   playChunk(base64Pcm24k: string): void;
   stopPlayback(): void;
@@ -63,10 +63,10 @@ function createAndroid(): LiveAudio {
 
   return {
     requestPermission: () => native.requestPermission(),
-    async startCapture(onChunk) {
+    async startCapture(onChunk, onError) {
       unsubscribe();
       chunkSub = native.addListener('onAudioChunk', (e) => onChunk(e.data));
-      errorSub = native.addListener('onAudioError', (e) => console.warn('[LiveAudio]', e.message));
+      errorSub = native.addListener('onAudioError', (e) => onError?.(e.message));
       try {
         await native.startCapture();
       } catch (err) {

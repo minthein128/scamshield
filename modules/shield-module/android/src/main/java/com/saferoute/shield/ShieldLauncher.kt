@@ -22,6 +22,16 @@ internal object ShieldLauncher {
         ContextCompat.startForegroundService(context, intent)
     }
 
+    /** Saves a new app language for the tile and applies it to a running service in place. */
+    fun updateLanguage(context: Context, language: String, strings: Map<String, Any?>?): Boolean {
+        val update = ShieldStartConfig.fromOptions(mapOf("language" to language, "strings" to strings))
+        val lang = update.language ?: return false
+        ShieldStartConfig.saveLanguage(context, lang, update.strings)
+        if (update.strings.isNotEmpty()) ShieldBridge.strings = ShieldStrings.from(update.strings)
+        ShieldService.instance?.updateLanguage(lang)
+        return true
+    }
+
     /** Removes the bubble and reports the stop at once when the service runs in this process. */
     fun stop(context: Context) {
         val service = ShieldService.instance
