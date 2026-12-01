@@ -53,7 +53,7 @@ export function resetVoiceCacheForTests(): void {
 }
 
 function speakLocally(text: string, locale: string, onEnd?: () => void): void {
-  stopSpeaking();
+  haltOutput();
   Speech.speak(text, { language: locale, onDone: onEnd, onStopped: onEnd, onError: onEnd });
 }
 
@@ -70,8 +70,20 @@ async function serverAudio(client: CheckClient, text: string, code: LanguageCode
   return audio.audioBase64;
 }
 
-export async function speak(text: string, code: LanguageCode, onEnd?: () => void, client?: CheckClient): Promise<void> {
+let speechGen = 0;
+
+/** onEnd fires when speech ends, fails, or is stopped, also by stopSpeaking before it starts. */
+export async function speak(text: string, code: LanguageCode, onEndCallback?: () => void, client?: CheckClient): Promise<void> {
+  let ended = false;
+  const onEnd = () => {
+    if (ended) return;
+    ended = true;
+    onEndCallback?.();
+  };
+  const gen = ++speechGen;
+  const stale = () => gen !== speechGen;
   const voices = await availableVoiceLanguages();
+  if (stale()) return onEnd();
   const local = findVoiceLocale(voices, code);
   if (code === 'en' || local) {
     speakLocally(text, local ?? languageOption('en').speechLocale, onEnd);
@@ -80,22 +92,29 @@ export async function speak(text: string, code: LanguageCode, onEnd?: () => void
   if (client && !client.isMock) {
     try {
       const audioBase64 = await serverAudio(client, text.slice(0, 600), code);
-      stopSpeaking();
-      await playWavBase64(audioBase64, onEnd);
+      if (stale()) return onEnd();
+      haltOutput();
+      await playWavBase64(audioBase64, onEnd, stale);
       return;
     } catch {
-      onEnd?.();
+      onEnd();
       return;
     }
   }
   speakLocally(text, languageOption('en').speechLocale, onEnd);
 }
 
-export function stopSpeaking(): void {
+function haltOutput(): void {
   stopAudio().catch(() => undefined);
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     return;
   }
   Promise.resolve(Speech.stop()).catch(() => undefined);
+}
+
+/** Stops speech that plays now and cancels any speak() still loading its voice or audio. */
+export function stopSpeaking(): void {
+  speechGen++;
+  haltOutput();
 }
