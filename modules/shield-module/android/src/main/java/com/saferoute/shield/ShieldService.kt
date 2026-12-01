@@ -40,7 +40,7 @@ class ShieldService : Service(), ShieldOverlay.Listener {
     private var consentAskedAt = 0L
     @Volatile private var apiUrl = ""
     @Volatile private var fallbackApiUrl = ""
-    private var language = "en"
+    @Volatile private var language = "en"
     private var lastId: String? = null
     private var lastJson: String? = null
     private var companion: CompanionSession? = null
@@ -79,6 +79,14 @@ class ShieldService : Service(), ShieldOverlay.Listener {
         armVoice()
         return START_NOT_STICKY
     }
+
+    /** Applies a new app language in place; the projection and its consent are left alone. */
+    fun updateLanguage(lang: String) {
+        language = lang
+        overlay?.strings = ShieldBridge.strings
+    }
+
+    internal val languageForTest: String get() = language
 
     /** True while this shield session holds the user's screen-capture consent. */
     fun hasProjection(): Boolean = capturer != null

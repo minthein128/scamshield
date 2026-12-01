@@ -72,6 +72,13 @@ internal data class ShieldStartConfig(
             )
         }
 
+        /** Replaces the saved language, and the labels when [strings] has any, keeping the rest. */
+        fun saveLanguage(context: Context, language: String, strings: Map<String, String>) {
+            val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LANGUAGE, language)
+            if (strings.isNotEmpty()) edit.putString(KEY_STRINGS, JSONObject(strings).toString())
+            edit.apply()
+        }
+
         fun saveShareSignals(context: Context, enabled: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SHARE, enabled).apply()
         }

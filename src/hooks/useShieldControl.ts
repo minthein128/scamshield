@@ -180,6 +180,15 @@ export function useShieldControl(): ShieldControl {
     return () => sub.remove();
   }, [refresh, support, turnOn]);
 
+  const shieldLanguage = useRef(language);
+  useEffect(() => {
+    if (support !== 'ready' || shieldLanguage.current === language) return;
+    shieldLanguage.current = language;
+    ShieldModule.updateShieldLanguage(language, companionStrings())
+      .then(ok => diag[ok ? 'info' : 'warn']('shield', 'language_updated', { running, ok }))
+      .catch(() => undefined);
+  }, [language, support, running]);
+
   const setEnabled = useCallback(
     async (enable: boolean) => {
       if (support !== 'ready') return;

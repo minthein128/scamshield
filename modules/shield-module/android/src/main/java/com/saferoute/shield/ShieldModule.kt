@@ -106,6 +106,11 @@ class ShieldModule : Module() {
             }
         }
 
+        AsyncFunction("updateShieldLanguage") { language: String, strings: Map<String, Any?>? ->
+            val context = appContext.reactContext ?: return@AsyncFunction false
+            ShieldLauncher.updateLanguage(context, language, strings)
+        }.runOnQueue(Queues.MAIN)
+
         AsyncFunction("setAuthToken") { token: String? ->
             ShieldBridge.authToken = token.orEmpty()
             true
