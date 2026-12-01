@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.provider.Settings
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -111,6 +114,13 @@ class ShieldModule : Module() {
         AsyncFunction("stopShield") {
             val context = appContext.reactContext ?: return@AsyncFunction false
             ShieldLauncher.stop(context)
+            true
+        }.runOnQueue(Queues.MAIN)
+
+        AsyncFunction("quickExit") {
+            appContext.reactContext?.let { ShieldLauncher.stop(it) }
+            appContext.currentActivity?.finishAndRemoveTask()
+            Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 150)
             true
         }.runOnQueue(Queues.MAIN)
 

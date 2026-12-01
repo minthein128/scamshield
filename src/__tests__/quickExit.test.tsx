@@ -1,14 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 import { BackHandler, Platform } from 'react-native';
+import { quickExit, stopShield } from 'shield-module';
 import { exitAfterQuickExit, NEUTRAL_SITE, resetQuickExitForTests, revealRecent, useRecentHidden } from '../lib/quickExit';
 
 const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+
+jest.mock('shield-module', () => ({
+  quickExit: jest.fn(async () => undefined),
+  stopShield: jest.fn(async () => true),
+}));
 
 beforeEach(async () => {
   await AsyncStorage.clear();
   resetQuickExitForTests();
   jest.restoreAllMocks();
+  jest.mocked(quickExit).mockReset().mockResolvedValue(undefined);
+  jest.mocked(stopShield).mockReset().mockResolvedValue(true);
 });
 
 afterAll(() => setOS('ios'));
@@ -39,11 +47,33 @@ describe('quick exit', () => {
     expect(again.result.current[0]).toBe(false);
   });
 
-  it('leaves the app on Android', async () => {
+  it('persists the flag before the native quick exit on Android', async () => {
     setOS('android');
     const exit = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => undefined);
+    let flagAtExit: string | null = null;
+    jest.mocked(quickExit).mockImplementation(async () => {
+      flagAtExit = await AsyncStorage.getItem('kakwe.recentHidden.v1');
+    });
     await exitAfterQuickExit();
-    expect(exit).toHaveBeenCalledTimes(1);
+    expect(flagAtExit).toBe('1');
+    expect(quickExit).toHaveBeenCalledTimes(1);
+    expect(stopShield).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('stops the shield then exits when the native quick exit fails', async () => {
+    setOS('android');
+    const order: string[] = [];
+    jest.mocked(quickExit).mockRejectedValue(new Error('missing'));
+    jest.mocked(stopShield).mockImplementation(async () => {
+      order.push('stop');
+      return true;
+    });
+    jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {
+      order.push('exit');
+    });
+    await exitAfterQuickExit();
+    expect(order).toEqual(['stop', 'exit']);
   });
 
   it('replaces the page with a neutral site on web', async () => {
@@ -58,6 +88,7 @@ describe('quick exit', () => {
     }
     expect(replace).toHaveBeenCalledWith(NEUTRAL_SITE);
     expect(NEUTRAL_SITE).toBe('https://www.google.com');
+    expect(quickExit).not.toHaveBeenCalled();
   });
 
   it('does not exit the app on iOS', async () => {

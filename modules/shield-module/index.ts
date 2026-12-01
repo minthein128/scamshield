@@ -119,6 +119,7 @@ interface ShieldModuleType {
   setAuthToken(token: string | null): Promise<boolean>;
   setShareSignals(enabled: boolean): Promise<boolean>;
   stopShield(): Promise<boolean>;
+  quickExit(): Promise<boolean>;
   isShieldRunning(): Promise<boolean>;
   checkScreenNow(): Promise<void>;
   getShieldResult(id: string): Promise<string | null>;
@@ -246,6 +247,12 @@ export async function stopShield(): Promise<boolean> {
   return true;
 }
 
+/** Stops the shield, closes the app and its recents card, then ends the process. Throws without the native module. */
+export async function quickExit(): Promise<void> {
+  if (!nativeShieldModule) throw new Error('ShieldModule is not available');
+  await nativeShieldModule.quickExit();
+}
+
 export async function isShieldRunning(): Promise<boolean> {
   if (nativeShieldModule) {
     try {
@@ -356,6 +363,7 @@ export default {
   setShieldAuthToken,
   setShieldShareSignals,
   stopShield,
+  quickExit,
   isShieldRunning,
   checkScreenNow,
   addShieldResultListener,

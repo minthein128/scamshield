@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
+import { quickExit, stopShield } from 'shield-module';
 
 const KEY = 'kakwe.recentHidden.v1';
 export const NEUTRAL_SITE = 'https://www.google.com';
@@ -44,7 +45,14 @@ export function revealRecent(): void {
 export async function exitAfterQuickExit(): Promise<void> {
   set(true);
   await AsyncStorage.setItem(KEY, '1').catch(() => undefined);
-  if (Platform.OS === 'android') BackHandler.exitApp();
+  if (Platform.OS === 'android') {
+    try {
+      await quickExit();
+    } catch {
+      await stopShield();
+      BackHandler.exitApp();
+    }
+  }
   else if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.replace(NEUTRAL_SITE);
 }
 
