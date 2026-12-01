@@ -113,6 +113,15 @@ export function score(input: ScoreInput): ScoreResult {
     value = 35;
     overrides.push('model_raised_to_careful');
   }
+  const hardSignal = strongest.has('known_bad') || strongest.get('trafficking') === 'high';
+  if (input.llmVerdict === 'danger' && input.flags.length > 0 && (families.length >= 2 || hardSignal) && value < 70) {
+    value = 70;
+    overrides.push('model_danger_floor');
+  }
+  if (input.llmVerdict === 'careful' && input.flags.length > 0 && value < 35) {
+    value = 35;
+    overrides.push('model_careful_floor');
+  }
 
   return { verdict: verdictFor(value), score: value, points: Math.round(points * 100) / 100, flags, families, overrides };
 }

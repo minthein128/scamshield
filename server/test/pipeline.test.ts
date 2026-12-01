@@ -287,7 +287,7 @@ describe('pipeline report consistency', () => {
           ...(await mock.extract(r)),
           flags: [{ family: 'payment_route', label: 'Requests a fee payment', evidence: 'Pay fee $250 now', severity: 'medium' }],
           scamType: 'other',
-          verdictDraft: 'careful',
+          verdictDraft: 'safe',
           unsolicited: true,
           summary: 'This message demands an upfront fee. It looks like it could be a fee scam. Please do not pay.',
           spokenWarning: 'This looks like a fee scam. Please do not pay.',

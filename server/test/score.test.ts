@@ -97,6 +97,33 @@ describe('score', () => {
     expect(score({ flags: [f('identity')], linkChecks: [], unsolicited: true, scamType: 'other' }).score).toBe(0);
   });
 
+  it('lifts a danger draft backed by two medium families to danger', () => {
+    const r = score({ flags: [f('identity'), f('pressure')], linkChecks: [], unsolicited: true, llmVerdict: 'danger' });
+    expect(r.score).toBe(70);
+    expect(r.verdict).toBe('danger');
+    expect(r.overrides).toContain('model_danger_floor');
+  });
+
+  it('keeps a danger draft with one medium family at careful', () => {
+    const r = score({ flags: [f('identity')], linkChecks: [], unsolicited: true, llmVerdict: 'danger' });
+    expect(r.score).toBe(35);
+    expect(r.verdict).toBe('careful');
+    expect(r.overrides).not.toContain('model_danger_floor');
+  });
+
+  it('lifts a careful draft with one medium flag and scamType other to careful', () => {
+    const r = score({ flags: [f('identity')], linkChecks: [], unsolicited: true, scamType: 'other', llmVerdict: 'careful' });
+    expect(r.score).toBe(35);
+    expect(r.verdict).toBe('careful');
+    expect(r.overrides).toContain('model_careful_floor');
+  });
+
+  it('keeps a careful draft with no flags at safe', () => {
+    const r = score({ flags: [], linkChecks: [], unsolicited: true, llmVerdict: 'careful' });
+    expect(r.verdict).toBe('safe');
+    expect(r.overrides).toHaveLength(0);
+  });
+
   it('keeps score within 0..100', () => {
     const all = (['too_good', 'pressure', 'payment_route', 'identity', 'link_risk', 'known_bad', 'trafficking'] as const).map((x) =>
       f(x, 'high'),
