@@ -31,6 +31,15 @@ describe('speech voice lookup', () => {
     expect(voices).toHaveBeenCalledTimes(1);
   });
 
+  it('asks again after an empty list, which Android returns while the engine starts', async () => {
+    voices.mockResolvedValueOnce([]).mockResolvedValue([{ language: 'my-MM' }]);
+    await speak('one', 'en');
+    await speak('two', 'my');
+    await speak('three', 'my');
+    expect(voices).toHaveBeenCalledTimes(2);
+    expect(Speech.speak).toHaveBeenLastCalledWith('three', expect.objectContaining({ language: 'my-MM' }));
+  });
+
   it('does not cache a failed lookup', async () => {
     voices.mockRejectedValueOnce(new Error('boom')).mockResolvedValue([{ language: 'en-US' }]);
     await speak('one', 'en');

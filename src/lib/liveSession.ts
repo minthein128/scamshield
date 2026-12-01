@@ -51,8 +51,9 @@ export interface LiveSessionDeps {
   /** Plays the approved spoken warning and resolves when it ends. */
   playWarning: (text: string, language: LanguageCode) => Promise<void>;
   stopWarning: () => void;
-  /** Explains and requests the microphone. Resolves 'granted' when it is on. */
+  /** Starts the local voice lookup early, so the warning does not wait for it after the mic prompt. */
   warmVoice?: () => void;
+  /** Explains and requests the microphone. Resolves 'granted' when it is on. */
   ensureMic?: () => Promise<'granted' | 'declined' | 'denied' | 'blocked'>;
 }
 

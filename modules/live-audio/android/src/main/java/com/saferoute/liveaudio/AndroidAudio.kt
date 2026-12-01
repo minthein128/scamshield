@@ -17,7 +17,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
-import android.os.SystemClock
 
 @SuppressLint("MissingPermission")
 class AudioRecordSource : PcmSource {
@@ -207,7 +206,10 @@ class AndroidAudioSession(
         }
     }
 
-    /** Calls [onReady] on [handler]'s thread once the chosen output is live, or after a cap. */
+    /**
+     * Posts [onReady] to [handler] once the chosen output is live, or after a cap. Never calls it
+     * synchronously, and never after [RouteWait.cancel]. Call on [handler]'s thread.
+     */
     @Synchronized
     fun awaitRoute(handler: Handler, onReady: () -> Unit): RouteWait {
         val wait = RouteWait(handler, pendingDevice, scoStarted, if (routeBluetooth) 1_500L else 300L, onReady)
@@ -215,7 +217,7 @@ class AndroidAudioSession(
         return wait
     }
 
-    inner class RouteWait(
+    inner class RouteWait internal constructor(
         private val handler: Handler,
         private val device: AudioDeviceInfo?,
         private val sco: Boolean,
@@ -223,54 +225,70 @@ class AndroidAudioSession(
         private val onReady: () -> Unit,
     ) {
         private var done = false
+        private var cancelled = false
         private var receiver: BroadcastReceiver? = null
-        private val deadline = SystemClock.uptimeMillis() + capMs
-        private val fire = Runnable { finish(true) }
+        private val fire = Runnable { finish() }
+        private val deliver = Runnable { if (!cancelled) onReady() }
         private val poll = object : Runnable {
             override fun run() {
                 if (done) return
-                if (deviceReady()) finish(true) else handler.postDelayed(this, POLL_MS)
+                if (deviceReady()) finish() else handler.postDelayed(this, POLL_MS)
             }
         }
 
         private fun deviceReady() =
             Build.VERSION.SDK_INT >= 31 && device != null && audio.communicationDevice?.id == device.id
 
-        fun start() {
+        internal fun start() {
             handler.postDelayed(fire, capMs)
-            when {
-                device != null -> poll.run()
-                sco -> waitForSco()
-                else -> finish(true)
+            try {
+                when {
+                    device != null -> poll.run()
+                    sco -> waitForSco()
+                    else -> finish()
+                }
+            } catch (e: Exception) {
+                finish()
             }
         }
 
         private fun waitForSco() {
             val r = object : BroadcastReceiver() {
                 override fun onReceive(c: Context?, intent: Intent?) {
-                    if (scoConnected(intent)) finish(true)
+                    if (scoConnected(intent)) finish()
                 }
             }
+            val filter = IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
+            val sticky = if (Build.VERSION.SDK_INT >= 33) {
+                appContext.registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                appContext.registerReceiver(r, filter)
+            }
             receiver = r
-            val sticky = appContext.registerReceiver(r, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
-            if (scoConnected(sticky)) finish(true)
+            if (scoConnected(sticky)) finish()
         }
 
         private fun scoConnected(intent: Intent?) =
             intent?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1) == AudioManager.SCO_AUDIO_STATE_CONNECTED
 
-        private fun finish(notify: Boolean) {
+        private fun finish() {
             if (done) return
-            cancel()
-            if (notify) onReady()
+            stopWaiting()
+            handler.post(deliver)
         }
 
-        fun cancel() {
+        private fun stopWaiting() {
             done = true
             handler.removeCallbacks(fire)
             handler.removeCallbacks(poll)
             receiver?.let { runCatching { appContext.unregisterReceiver(it) } }
             receiver = null
+        }
+
+        fun cancel() {
+            cancelled = true
+            stopWaiting()
+            handler.removeCallbacks(deliver)
         }
     }
 

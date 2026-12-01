@@ -22,14 +22,20 @@ let voiceLookup: Promise<string[]> | null = null;
 async function availableVoiceLanguages(): Promise<string[]> {
   if (voiceCache) return voiceCache;
   voiceLookup ??= (async () => {
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('voice list timeout')), 1500));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('voice list timeout')), 1500);
+    });
     try {
       const voices = await Promise.race([Speech.getAvailableVoicesAsync(), timeout]);
-      voiceCache = voices.map(v => v.language);
-      return voiceCache;
+      const languages = voices.map(v => v.language);
+      // Android lists no voices while the TTS engine starts, so only a real list is kept.
+      if (languages.length > 0) voiceCache = languages;
+      return languages;
     } catch {
       return [];
     } finally {
+      clearTimeout(timer);
       voiceLookup = null;
     }
   })();
