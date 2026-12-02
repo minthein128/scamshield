@@ -86,7 +86,7 @@ All runs use `gemini-3.5-flash-lite` and the production prompt. A public evaluat
 | Firebase Auth | Anonymous sign-in by default, optional email and Google sign-in |
 | Firestore (asia-southeast1) | Synced history and contacts, published hotlines with an approval audit trail, the scam network |
 | Firebase Hosting | The web app and the [admin console](https://saferoute-admin.web.app) |
-| Cloud Run (asia-southeast1) | Failover API. The app health-checks its API and switches to Cloud Run without a new release |
+| Cloud Run (asia-southeast1) | The API. The app reaches it through `saferoute-api.akkhayar.com`, which works in Myanmar without a VPN, and falls back to the direct Cloud Run URL if that fails a health check |
 
 The API is a Hono service in TypeScript. It also runs on Vertex AI with `GOOGLE_GENAI_USE_VERTEXAI=true`, and `scripts/deploy-cloudrun.sh` deploys it to Cloud Run.
 
