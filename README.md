@@ -82,8 +82,11 @@ All runs use `gemini-3.5-flash-lite` and the production prompt. A public evaluat
 | Gemini text-to-speech | Spoken warnings, so Burmese and Thai work on phones with no matching voice (`gemini-3.8-flash-tts`) |
 | Gemini Live API | The voice companion (`gemini-3.8-live`) |
 | Web Risk API | Known malicious links |
-| Firebase Auth, Firestore | Anonymous and Google sign-in, synced history and contacts, the scam network |
-| Firebase Hosting, App Distribution | The web demo and tester builds |
+| Gemini (`gemini-3.8-flash`) | Admin console assist: finds, verifies, drafts and translates hotline records for human approval |
+| Firebase Auth | Anonymous sign-in by default, optional email and Google sign-in |
+| Firestore (asia-southeast1) | Synced history and contacts, published hotlines with an approval audit trail, the scam network |
+| Firebase Hosting | The web app and the [admin console](https://saferoute-admin.web.app) |
+| Cloud Run (asia-southeast1) | The API. The app reaches it through `saferoute-api.akkhayar.com`, which works in Myanmar without a VPN, and falls back to the direct Cloud Run URL if that fails a health check |
 
 The API is a Hono service in TypeScript. It also runs on Vertex AI with `GOOGLE_GENAI_USE_VERTEXAI=true`, and `scripts/deploy-cloudrun.sh` deploys it to Cloud Run.
 
